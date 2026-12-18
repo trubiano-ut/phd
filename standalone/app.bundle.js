@@ -7745,8 +7745,8 @@
     let isAnimating = false;
     let animationLoop = null;
     let requestId = null;
-    function onAnimationFrame(time, frame) {
-      animationLoop(time, frame);
+    function onAnimationFrame(time, frame2) {
+      animationLoop(time, frame2);
       requestId = context.requestAnimationFrame(onAnimationFrame);
     }
     return {
@@ -10614,30 +10614,30 @@
   function WebGLObjects(gl, geometries, attributes, info2) {
     let updateMap = /* @__PURE__ */ new WeakMap();
     function update(object) {
-      const frame = info2.render.frame;
+      const frame2 = info2.render.frame;
       const geometry = object.geometry;
       const buffergeometry = geometries.get(object, geometry);
-      if (updateMap.get(buffergeometry) !== frame) {
+      if (updateMap.get(buffergeometry) !== frame2) {
         geometries.update(buffergeometry);
-        updateMap.set(buffergeometry, frame);
+        updateMap.set(buffergeometry, frame2);
       }
       if (object.isInstancedMesh) {
         if (object.hasEventListener("dispose", onInstancedMeshDispose) === false) {
           object.addEventListener("dispose", onInstancedMeshDispose);
         }
-        if (updateMap.get(object) !== frame) {
+        if (updateMap.get(object) !== frame2) {
           attributes.update(object.instanceMatrix, gl.ARRAY_BUFFER);
           if (object.instanceColor !== null) {
             attributes.update(object.instanceColor, gl.ARRAY_BUFFER);
           }
-          updateMap.set(object, frame);
+          updateMap.set(object, frame2);
         }
       }
       if (object.isSkinnedMesh) {
         const skeleton = object.skeleton;
-        if (updateMap.get(skeleton) !== frame) {
+        if (updateMap.get(skeleton) !== frame2) {
           skeleton.update();
-          updateMap.set(skeleton, frame);
+          updateMap.set(skeleton, frame2);
         }
       }
       return buffergeometry;
@@ -15140,9 +15140,9 @@
       return isWebGL2 && renderTarget.samples > 0 && extensions.has("WEBGL_multisampled_render_to_texture") === true && renderTargetProperties.__useRenderToTexture !== false;
     }
     function updateVideoTexture(texture) {
-      const frame = info2.render.frame;
-      if (_videoTextures.get(texture) !== frame) {
-        _videoTextures.set(texture, frame);
+      const frame2 = info2.render.frame;
+      if (_videoTextures.get(texture) !== frame2) {
+        _videoTextures.set(texture, frame2);
         texture.update();
       }
     }
@@ -15426,18 +15426,18 @@
       }
       return this;
     }
-    update(inputSource, frame, referenceSpace) {
+    update(inputSource, frame2, referenceSpace) {
       let inputPose = null;
       let gripPose = null;
       let handPose = null;
       const targetRay = this._targetRay;
       const grip = this._grip;
       const hand = this._hand;
-      if (inputSource && frame.session.visibilityState !== "visible-blurred") {
+      if (inputSource && frame2.session.visibilityState !== "visible-blurred") {
         if (hand && inputSource.hand) {
           handPose = true;
           for (const inputjoint of inputSource.hand.values()) {
-            const jointPose = frame.getJointPose(inputjoint, referenceSpace);
+            const jointPose = frame2.getJointPose(inputjoint, referenceSpace);
             const joint = this._getHandJoint(hand, inputjoint);
             if (jointPose !== null) {
               joint.matrix.fromArray(jointPose.transform.matrix);
@@ -15469,7 +15469,7 @@
           }
         } else {
           if (grip !== null && inputSource.gripSpace) {
-            gripPose = frame.getPose(inputSource.gripSpace, referenceSpace);
+            gripPose = frame2.getPose(inputSource.gripSpace, referenceSpace);
             if (gripPose !== null) {
               grip.matrix.fromArray(gripPose.transform.matrix);
               grip.matrix.decompose(grip.position, grip.rotation, grip.scale);
@@ -15490,7 +15490,7 @@
           }
         }
         if (targetRay !== null) {
-          inputPose = frame.getPose(inputSource.targetRaySpace, referenceSpace);
+          inputPose = frame2.getPose(inputSource.targetRaySpace, referenceSpace);
           if (inputPose === null && gripPose !== null) {
             inputPose = gripPose;
           }
@@ -15889,9 +15889,9 @@
         }
       };
       let onAnimationFrameCallback = null;
-      function onAnimationFrame(time, frame) {
-        pose = frame.getViewerPose(customReferenceSpace || referenceSpace);
-        xrFrame = frame;
+      function onAnimationFrame(time, frame2) {
+        pose = frame2.getViewerPose(customReferenceSpace || referenceSpace);
+        xrFrame = frame2;
         if (pose !== null) {
           const views = pose.views;
           if (glBaseLayer !== null) {
@@ -15945,12 +15945,12 @@
           const inputSource = controllerInputSources[i];
           const controller = controllers[i];
           if (inputSource !== null && controller !== void 0) {
-            controller.update(inputSource, frame, customReferenceSpace || referenceSpace);
+            controller.update(inputSource, frame2, customReferenceSpace || referenceSpace);
           }
         }
-        if (onAnimationFrameCallback) onAnimationFrameCallback(time, frame);
-        if (frame.detectedPlanes) {
-          scope.dispatchEvent({ type: "planesdetected", data: frame });
+        if (onAnimationFrameCallback) onAnimationFrameCallback(time, frame2);
+        if (frame2.detectedPlanes) {
+          scope.dispatchEvent({ type: "planesdetected", data: frame2 });
         }
         xrFrame = null;
       }
@@ -16279,10 +16279,10 @@
       }
       const webglProgram = program.program;
       state.updateUBOMapping(uniformsGroup, webglProgram);
-      const frame = info2.render.frame;
-      if (updateList[uniformsGroup.id] !== frame) {
+      const frame2 = info2.render.frame;
+      if (updateList[uniformsGroup.id] !== frame2) {
         updateBufferData(uniformsGroup);
-        updateList[uniformsGroup.id] = frame;
+        updateList[uniformsGroup.id] = frame2;
       }
     }
     function createBuffer(uniformsGroup) {
@@ -18248,6 +18248,162 @@
     vertexPosition.y += _rotatedPosition.y;
     vertexPosition.applyMatrix4(_viewWorldMatrix);
   }
+  var LineBasicMaterial = class extends Material {
+    constructor(parameters) {
+      super();
+      this.isLineBasicMaterial = true;
+      this.type = "LineBasicMaterial";
+      this.color = new Color(16777215);
+      this.map = null;
+      this.linewidth = 1;
+      this.linecap = "round";
+      this.linejoin = "round";
+      this.fog = true;
+      this.setValues(parameters);
+    }
+    copy(source) {
+      super.copy(source);
+      this.color.copy(source.color);
+      this.map = source.map;
+      this.linewidth = source.linewidth;
+      this.linecap = source.linecap;
+      this.linejoin = source.linejoin;
+      this.fog = source.fog;
+      return this;
+    }
+  };
+  var _start$1 = /* @__PURE__ */ new Vector3();
+  var _end$1 = /* @__PURE__ */ new Vector3();
+  var _inverseMatrix$1 = /* @__PURE__ */ new Matrix4();
+  var _ray$1 = /* @__PURE__ */ new Ray();
+  var _sphere$1 = /* @__PURE__ */ new Sphere();
+  var Line = class extends Object3D {
+    constructor(geometry = new BufferGeometry(), material = new LineBasicMaterial()) {
+      super();
+      this.isLine = true;
+      this.type = "Line";
+      this.geometry = geometry;
+      this.material = material;
+      this.updateMorphTargets();
+    }
+    copy(source, recursive) {
+      super.copy(source, recursive);
+      this.material = Array.isArray(source.material) ? source.material.slice() : source.material;
+      this.geometry = source.geometry;
+      return this;
+    }
+    computeLineDistances() {
+      const geometry = this.geometry;
+      if (geometry.index === null) {
+        const positionAttribute = geometry.attributes.position;
+        const lineDistances = [0];
+        for (let i = 1, l = positionAttribute.count; i < l; i++) {
+          _start$1.fromBufferAttribute(positionAttribute, i - 1);
+          _end$1.fromBufferAttribute(positionAttribute, i);
+          lineDistances[i] = lineDistances[i - 1];
+          lineDistances[i] += _start$1.distanceTo(_end$1);
+        }
+        geometry.setAttribute("lineDistance", new Float32BufferAttribute(lineDistances, 1));
+      } else {
+        console.warn("THREE.Line.computeLineDistances(): Computation only possible with non-indexed BufferGeometry.");
+      }
+      return this;
+    }
+    raycast(raycaster, intersects) {
+      const geometry = this.geometry;
+      const matrixWorld = this.matrixWorld;
+      const threshold = raycaster.params.Line.threshold;
+      const drawRange = geometry.drawRange;
+      if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+      _sphere$1.copy(geometry.boundingSphere);
+      _sphere$1.applyMatrix4(matrixWorld);
+      _sphere$1.radius += threshold;
+      if (raycaster.ray.intersectsSphere(_sphere$1) === false) return;
+      _inverseMatrix$1.copy(matrixWorld).invert();
+      _ray$1.copy(raycaster.ray).applyMatrix4(_inverseMatrix$1);
+      const localThreshold = threshold / ((this.scale.x + this.scale.y + this.scale.z) / 3);
+      const localThresholdSq = localThreshold * localThreshold;
+      const vStart = new Vector3();
+      const vEnd = new Vector3();
+      const interSegment = new Vector3();
+      const interRay = new Vector3();
+      const step = this.isLineSegments ? 2 : 1;
+      const index = geometry.index;
+      const attributes = geometry.attributes;
+      const positionAttribute = attributes.position;
+      if (index !== null) {
+        const start = Math.max(0, drawRange.start);
+        const end = Math.min(index.count, drawRange.start + drawRange.count);
+        for (let i = start, l = end - 1; i < l; i += step) {
+          const a = index.getX(i);
+          const b = index.getX(i + 1);
+          vStart.fromBufferAttribute(positionAttribute, a);
+          vEnd.fromBufferAttribute(positionAttribute, b);
+          const distSq = _ray$1.distanceSqToSegment(vStart, vEnd, interRay, interSegment);
+          if (distSq > localThresholdSq) continue;
+          interRay.applyMatrix4(this.matrixWorld);
+          const distance = raycaster.ray.origin.distanceTo(interRay);
+          if (distance < raycaster.near || distance > raycaster.far) continue;
+          intersects.push({
+            distance,
+            // What do we want? intersection point on the ray or on the segment??
+            // point: raycaster.ray.at( distance ),
+            point: interSegment.clone().applyMatrix4(this.matrixWorld),
+            index: i,
+            face: null,
+            faceIndex: null,
+            object: this
+          });
+        }
+      } else {
+        const start = Math.max(0, drawRange.start);
+        const end = Math.min(positionAttribute.count, drawRange.start + drawRange.count);
+        for (let i = start, l = end - 1; i < l; i += step) {
+          vStart.fromBufferAttribute(positionAttribute, i);
+          vEnd.fromBufferAttribute(positionAttribute, i + 1);
+          const distSq = _ray$1.distanceSqToSegment(vStart, vEnd, interRay, interSegment);
+          if (distSq > localThresholdSq) continue;
+          interRay.applyMatrix4(this.matrixWorld);
+          const distance = raycaster.ray.origin.distanceTo(interRay);
+          if (distance < raycaster.near || distance > raycaster.far) continue;
+          intersects.push({
+            distance,
+            // What do we want? intersection point on the ray or on the segment??
+            // point: raycaster.ray.at( distance ),
+            point: interSegment.clone().applyMatrix4(this.matrixWorld),
+            index: i,
+            face: null,
+            faceIndex: null,
+            object: this
+          });
+        }
+      }
+    }
+    updateMorphTargets() {
+      const geometry = this.geometry;
+      const morphAttributes = geometry.morphAttributes;
+      const keys = Object.keys(morphAttributes);
+      if (keys.length > 0) {
+        const morphAttribute = morphAttributes[keys[0]];
+        if (morphAttribute !== void 0) {
+          this.morphTargetInfluences = [];
+          this.morphTargetDictionary = {};
+          for (let m = 0, ml = morphAttribute.length; m < ml; m++) {
+            const name = morphAttribute[m].name || String(m);
+            this.morphTargetInfluences.push(0);
+            this.morphTargetDictionary[name] = m;
+          }
+        }
+      }
+    }
+  };
+  var LineLoop = class extends Line {
+    constructor(geometry, material) {
+      super(geometry, material);
+      this.isLineLoop = true;
+      this.type = "LineLoop";
+    }
+  };
   var CanvasTexture = class extends Texture {
     constructor(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy) {
       super(canvas, mapping, wrapS, wrapT, magFilter, minFilter, format, type, anisotropy);
@@ -18396,6 +18552,67 @@
     }
     static fromJSON(data) {
       return new _ConeGeometry(data.radius, data.height, data.radialSegments, data.heightSegments, data.openEnded, data.thetaStart, data.thetaLength);
+    }
+  };
+  var RingGeometry = class _RingGeometry extends BufferGeometry {
+    constructor(innerRadius = 0.5, outerRadius = 1, thetaSegments = 32, phiSegments = 1, thetaStart = 0, thetaLength = Math.PI * 2) {
+      super();
+      this.type = "RingGeometry";
+      this.parameters = {
+        innerRadius,
+        outerRadius,
+        thetaSegments,
+        phiSegments,
+        thetaStart,
+        thetaLength
+      };
+      thetaSegments = Math.max(3, thetaSegments);
+      phiSegments = Math.max(1, phiSegments);
+      const indices = [];
+      const vertices = [];
+      const normals = [];
+      const uvs = [];
+      let radius = innerRadius;
+      const radiusStep = (outerRadius - innerRadius) / phiSegments;
+      const vertex2 = new Vector3();
+      const uv = new Vector2();
+      for (let j = 0; j <= phiSegments; j++) {
+        for (let i = 0; i <= thetaSegments; i++) {
+          const segment = thetaStart + i / thetaSegments * thetaLength;
+          vertex2.x = radius * Math.cos(segment);
+          vertex2.y = radius * Math.sin(segment);
+          vertices.push(vertex2.x, vertex2.y, vertex2.z);
+          normals.push(0, 0, 1);
+          uv.x = (vertex2.x / outerRadius + 1) / 2;
+          uv.y = (vertex2.y / outerRadius + 1) / 2;
+          uvs.push(uv.x, uv.y);
+        }
+        radius += radiusStep;
+      }
+      for (let j = 0; j < phiSegments; j++) {
+        const thetaSegmentLevel = j * (thetaSegments + 1);
+        for (let i = 0; i < thetaSegments; i++) {
+          const segment = i + thetaSegmentLevel;
+          const a = segment;
+          const b = segment + thetaSegments + 1;
+          const c = segment + thetaSegments + 2;
+          const d = segment + 1;
+          indices.push(a, b, d);
+          indices.push(b, c, d);
+        }
+      }
+      this.setIndex(indices);
+      this.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+      this.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      this.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    }
+    copy(source) {
+      super.copy(source);
+      this.parameters = Object.assign({}, source.parameters);
+      return this;
+    }
+    static fromJSON(data) {
+      return new _RingGeometry(data.innerRadius, data.outerRadius, data.thetaSegments, data.phiSegments, data.thetaStart, data.thetaLength);
     }
   };
   var MeshStandardMaterial = class extends Material {
@@ -19214,6 +19431,13 @@
       this.target = source.target.clone();
       this.shadow = source.shadow.clone();
       return this;
+    }
+  };
+  var AmbientLight = class extends Light {
+    constructor(color, intensity) {
+      super(color, intensity);
+      this.isAmbientLight = true;
+      this.type = "AmbientLight";
     }
   };
   var _RESERVED_CHARS_RE = "\\[\\]\\.:\\/";
@@ -20434,43 +20658,51 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.3;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   app.appendChild(renderer.domElement);
   var scene = new Scene();
-  scene.background = new Color(10336463);
-  scene.fog = new Fog(10336463, 6e4, 16e4);
-  var camera = new PerspectiveCamera(50, innerWidth / innerHeight, 10, 4e5);
-  camera.position.set(3e4, 38e3, 55e3);
+  scene.background = new Color(11454170);
+  scene.fog = new Fog(11454170, 7e4, 2e5);
+  var camera = new PerspectiveCamera(50, innerWidth / innerHeight, 10, 5e5);
+  camera.position.set(32e3, 45e3, 7e4);
   var controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.minDistance = 500;
-  controls.maxDistance = 22e4;
-  scene.add(new HemisphereLight(13624565, 3820090, 0.75));
-  var sun = new DirectionalLight(16773853, 2.4);
-  sun.position.set(-6e4, 8e4, -4e4);
+  controls.maxDistance = 25e4;
+  controls.target.set(0, 0, 0);
+  scene.add(new HemisphereLight(14478327, 5333582, 1.05));
+  scene.add(new AmbientLight(16777215, 0.25));
+  var sun = new DirectionalLight(16774112, 2.8);
+  sun.position.set(-6e4, 9e4, -4e4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   var sc = sun.shadow.camera;
-  sc.left = -6e4;
-  sc.right = 6e4;
-  sc.top = 6e4;
-  sc.bottom = -6e4;
+  sc.left = -7e4;
+  sc.right = 7e4;
+  sc.top = 7e4;
+  sc.bottom = -7e4;
   sc.near = 1e3;
-  sc.far = 25e4;
+  sc.far = 3e5;
   sun.shadow.bias = -4e-4;
   scene.add(sun);
   var meta;
   var sites;
   var heights;
   var mesh;
+  var base;
+  var frame;
   var markers = [];
+  var placeLabels = [];
   var ex = 1.5;
   var baseElev = null;
+  var skirtTop = [];
+  var skirtBot = [];
+  var baseY = () => meta.hmin * ex - 800;
   function loadImage(url) {
     return new Promise((res, rej) => {
       const im = new Image();
@@ -20521,71 +20753,111 @@
         uv[k * 2 + 1] = 1 - gj / (m.grid.h - 1);
       }
     }
-    const idx = new Uint32Array((w - 1) * (h - 1) * 6);
-    let p = 0;
+    const idx = [];
     for (let j = 0; j < h - 1; j++) {
       for (let i = 0; i < w - 1; i++) {
         const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
-        idx[p++] = a;
-        idx[p++] = c;
-        idx[p++] = b;
-        idx[p++] = b;
-        idx[p++] = c;
-        idx[p++] = d;
+        idx.push(a, c, b, b, c, d);
       }
     }
+    const perim = [];
+    for (let i = 0; i < w; i++) perim.push(i);
+    for (let j = 1; j < h; j++) perim.push(j * w + (w - 1));
+    for (let i = w - 2; i >= 0; i--) perim.push((h - 1) * w + i);
+    for (let j = h - 2; j >= 1; j--) perim.push(j * w);
+    const n0 = w * h;
+    const newPos = [];
+    for (const k of perim) {
+      newPos.push(pos[k * 3], baseY(), pos[k * 3 + 2]);
+      skirtBot.push(n0 + skirtBot.length);
+    }
+    skirtTop = perim.slice();
+    for (let n = 0; n < perim.length; n++) {
+      const t0 = perim[n], t1 = perim[(n + 1) % perim.length];
+      const b0 = skirtBot[n], b1 = skirtBot[(n + 1) % perim.length];
+      idx.push(t0, b0, t1, t1, b0, b1);
+    }
+    const allPos = new Float32Array([...pos, ...newPos]);
+    const allUv = new Float32Array(w * h * 2 + perim.length * 2);
+    allUv.set(uv);
     const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(pos, 3));
-    g.setAttribute("uv", new BufferAttribute(uv, 2));
-    g.setIndex(new BufferAttribute(idx, 1));
+    g.setAttribute("position", new BufferAttribute(allPos, 3));
+    g.setAttribute("uv", new BufferAttribute(allUv, 2));
+    g.setIndex(idx);
     g.computeVertexNormals();
     return g;
   }
   function applyExaggeration() {
     const pos = mesh.geometry.attributes.position;
     for (let i = 0; i < baseElev.length; i++) pos.array[i * 3 + 1] = baseElev[i] * ex;
+    for (const k of skirtTop) pos.array[k * 3 + 1] = baseElev[k] * ex;
+    for (const k of skirtBot) pos.array[k * 3 + 1] = baseY();
     pos.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
+    base.position.y = baseY() - 1;
+    frame.position.y = baseY() + 60;
     for (const mk of markers) {
-      mk.pin.position.y = mk.site.elev_dem * ex + 280;
-      mk.label.position.y = mk.site.elev_dem * ex + 420;
+      const y = mk.site.elev_dem * ex;
+      mk.pin.position.y = y + 380;
+      mk.ring.position.y = y + 15;
+      mk.label.position.y = y + 620;
     }
+    for (const pl of placeLabels) pl.sprite.position.y = pl.elev * ex + 900;
   }
-  function makeLabel(text) {
+  function makeLabel(text, opts = {}) {
+    const scale = opts.scale || 12;
     const c = document.createElement("canvas");
-    const f = 'bold 44px "Segoe UI", sans-serif';
+    const f = `bold ${opts.font || 44}px "Segoe UI", sans-serif`;
     const ctx = c.getContext("2d");
     ctx.font = f;
-    c.width = Math.ceil(ctx.measureText(text).width) + 36;
-    c.height = 64;
+    c.width = Math.ceil(ctx.measureText(text).width) + 40;
+    c.height = 68;
     const ctx2 = c.getContext("2d");
     ctx2.font = f;
-    ctx2.fillStyle = "rgba(13,20,27,0.72)";
+    ctx2.fillStyle = opts.bg || "rgba(13,20,27,0.72)";
     ctx2.beginPath();
     ctx2.roundRect(0, 0, c.width, c.height, 14);
     ctx2.fill();
-    ctx2.fillStyle = "#ffe9a8";
+    ctx2.fillStyle = opts.fg || "#ffe9a8";
     ctx2.textBaseline = "middle";
-    ctx2.fillText(text, 18, c.height / 2 + 2);
+    ctx2.fillText(text, 20, c.height / 2 + 2);
     const tex = new CanvasTexture(c);
     tex.colorSpace = SRGBColorSpace;
     const spr = new Sprite(new SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-    spr.scale.set(c.width / 14, c.height / 14, 1);
+    spr.scale.set(c.width / scale, c.height / scale, 1);
     return spr;
   }
   function addMarkers() {
-    const pinGeo = new ConeGeometry(90, 320, 12);
+    const pinGeo = new ConeGeometry(150, 420, 12);
     pinGeo.rotateX(Math.PI);
-    const pinMat = new MeshStandardMaterial({ color: 16732754, emissive: 6689041 });
+    const pinMat = new MeshStandardMaterial({ color: 16732754, emissive: 8917265 });
+    const ringGeo = new RingGeometry(140, 230, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new MeshBasicMaterial({ color: 16732754, transparent: true, opacity: 0.85, side: DoubleSide });
     for (const s of sites) {
       const p = gridToWorld(s.gx, s.gy, s.elev_dem);
+      const y = s.elev_dem * ex;
       const pin = new Mesh(pinGeo, pinMat);
-      pin.position.set(p.x, s.elev_dem * ex + 160 + 120, p.z);
+      pin.position.set(p.x, y + 380, p.z);
       pin.userData.site = s;
-      const label = makeLabel(s.id);
-      label.position.set(p.x, s.elev_dem * ex + 420, p.z);
-      scene.add(pin, label);
-      markers.push({ pin, label, site: s });
+      const ring = new Mesh(ringGeo, ringMat);
+      ring.position.set(p.x, y + 15, p.z);
+      const label = makeLabel(s.id, { scale: 10 });
+      label.position.set(p.x, y + 620, p.z);
+      scene.add(pin, ring, label);
+      markers.push({ pin, ring, label, site: s });
+    }
+    const styles = {
+      city: { bg: "rgba(30,60,110,0.8)", fg: "#cfe6ff", scale: 7, font: 52 },
+      forest: { bg: "rgba(20,70,40,0.8)", fg: "#c9f2cf", scale: 8, font: 46 }
+    };
+    for (const p of meta.places || []) {
+      const pos = gridToWorld(p.gx, p.gy, p.elev_dem);
+      const st = styles[p.kind] || styles.forest;
+      const sprite = makeLabel(p.name, st);
+      sprite.position.set(pos.x, p.elev_dem * ex + 900, pos.z);
+      scene.add(sprite);
+      placeLabels.push({ sprite, elev: p.elev_dem });
     }
   }
   var ray = new Raycaster();
@@ -20595,10 +20867,9 @@
   renderer.domElement.addEventListener("click", (ev) => {
     mouse.set(ev.clientX / innerWidth * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    const pins = markers.map((m) => m.pin);
-    const hit = ray.intersectObjects(pins)[0];
-    if (hit) {
-      const s = hit.object.userData.site;
+    const hits = ray.intersectObjects(markers.map((m) => m.pin));
+    if (hits.length) {
+      const s = hits[0].object.userData.site;
       infoBody.innerHTML = `<h2>${s.id}</h2><div><span class="kv">City:</span> ${s.city || "\u2014"}</div><div><span class="kv">Sampling area:</span> ${s.area || "\u2014"}</div><div><span class="kv">Habitat:</span> ${s.habitat || "\u2014"}</div><div><span class="kv">Ecosystem:</span> ${s.ecosystem || "\u2014"}</div><div><span class="kv">Lat/Lon:</span> ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</div><div><span class="kv">Elevation (recorded):</span> ${s.elev_recorded} m &middot; <span class="kv">DEM:</span> ${s.elev_dem} m</div>`;
       info.style.display = "block";
     } else info.style.display = "none";
@@ -20613,12 +20884,12 @@
     for (const m of markers) m.label.visible = e.target.checked;
   };
   document.getElementById("top").onclick = () => {
-    camera.position.set(0, 13e4, 1e3);
+    camera.position.set(0, 15e4, 1e3);
     controls.target.set(0, 0, 0);
     controls.update();
   };
   document.getElementById("iso").onclick = () => {
-    camera.position.set(3e4, 38e3, 55e3);
+    camera.position.set(32e3, 45e3, 7e4);
     controls.target.set(0, 0, 0);
     controls.update();
   };
@@ -20627,9 +20898,22 @@
     markers.forEach((m) => c.add(m.pin.position));
     c.divideScalar(markers.length);
     controls.target.copy(c);
-    camera.position.set(c.x + 18e3, c.y + 22e3, c.z + 26e3);
+    camera.position.set(c.x + 9e3, c.y + 11e3, c.z + 13e3);
     controls.update();
   };
+  var scaleBar = document.getElementById("scaleBar");
+  var scaleLabel = document.getElementById("scaleLabel");
+  function updateScaleBar() {
+    const dist = camera.position.distanceTo(controls.target);
+    const visH = 2 * dist * Math.tan(MathUtils.degToRad(camera.fov / 2));
+    const visW = visH * camera.aspect;
+    const steps = [500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4];
+    const target = visW / 5;
+    const len = steps.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a);
+    const px = Math.max(30, len / visW * renderer.domElement.clientWidth);
+    scaleBar.style.width = px + "px";
+    scaleLabel.textContent = len >= 1e3 ? len / 1e3 + " km" : len + " m";
+  }
   addEventListener("resize", () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -20654,26 +20938,38 @@
     }
     meta = m;
     sites = s;
+    document.getElementById("extent").textContent = `Box: ${(m.width_m / 1e3).toFixed(1)} \xD7 ${(m.height_m / 1e3).toFixed(1)} km \xB7 elevation ${Math.round(m.hmin)}\u2013${Math.round(m.hmax)} m \xB7 includes Medell\xEDn (valley) & Santa Elena (forest)`;
     heights = decodeHeightmap(hmImg, m);
     const tex = new Texture(texImg);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const mat = new MeshStandardMaterial({ map: tex, roughness: 0.96, metalness: 0 });
+    const mat = new MeshStandardMaterial({ map: tex, roughness: 0.96, metalness: 0, side: DoubleSide });
     mesh = new Mesh(buildTerrain(), mat);
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     scene.add(mesh);
-    const base = new Mesh(
-      new PlaneGeometry(m.width_m * 1.6, m.height_m * 1.6).rotateX(-Math.PI / 2),
-      new MeshStandardMaterial({ color: 3031092, roughness: 1 })
+    base = new Mesh(
+      new PlaneGeometry(m.width_m * 1.15, m.height_m * 1.15).rotateX(-Math.PI / 2),
+      new MeshStandardMaterial({ color: 3754300, roughness: 1 })
     );
-    base.position.y = m.hmin * ex - 600;
+    base.position.y = baseY() - 1;
     base.receiveShadow = true;
     scene.add(base);
+    const fw = m.width_m / 2, fh = m.height_m / 2;
+    const frameGeo = new BufferGeometry().setFromPoints([
+      new Vector3(-fw, 0, -fh),
+      new Vector3(fw, 0, -fh),
+      new Vector3(fw, 0, fh),
+      new Vector3(-fw, 0, fh)
+    ]);
+    frame = new LineLoop(frameGeo, new LineBasicMaterial({ color: 16777215, transparent: true, opacity: 0.7 }));
+    frame.position.y = baseY() + 60;
+    scene.add(frame);
     addMarkers();
     (function loop() {
       requestAnimationFrame(loop);
       controls.update();
+      updateScaleBar();
       renderer.render(scene, camera);
     })();
   }
