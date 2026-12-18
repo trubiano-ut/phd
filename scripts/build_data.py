@@ -1,9 +1,10 @@
 """Build DEM + imagery + site data for the Antioquia 3D terrain model."""
-import json, math, os, urllib.request
+import json, math, os, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TILES_DEM = os.path.join(ROOT, "tiles_dem")
@@ -51,13 +52,16 @@ for line in RAW.strip().splitlines():
 print(f"{len(sites)} unique Antioquia sites")
 
 # ---------------------------------------------------------------- bbox
-PAD = 0.045
-lats = [s["lat"] for s in sites]; lons = [s["lon"] for s in sites]
-S, N = min(lats) - PAD, max(lats) + PAD
-W, E = min(lons) - PAD, max(lons) + PAD
+# covers all Antioquia sites plus the full Aburra Valley / Medellin urban area
+S, N, W, E = 6.08, 6.67, -75.75, -75.34
+PLACES = [
+    {"name": "Medellin", "lat": 6.2443, "lon": -75.5648, "kind": "city"},
+    {"name": "Santa Elena (forest)", "lat": 6.2617, "lon": -75.5040, "kind": "forest"},
+    {"name": "Rionegro", "lat": 6.1486, "lon": -75.4077, "kind": "city"},
+]
 print(f"bbox S={S:.5f} N={N:.5f} W={W:.5f} E={E:.5f}")
 
-Z_DEM, Z_IMG = 13, 14
+Z_DEM, Z_IMG = 13, 15
 GRID_W = 1920
 
 def tile_range(z, s, n, w, e):
@@ -146,11 +150,11 @@ hs = (np.sin(alt) * np.cos(slope)
       + np.cos(alt) * np.sin(slope) * np.cos(az - aspect))
 hs = np.clip(hs, 0, 1)
 
-# bake hillshade into the imagery
+# bake hillshade into the imagery (brighter base so the scene reads clearly)
 tex = np.asarray(img, dtype=np.float64) / 255.0
-shade = 0.45 + 0.55 * hs
-tex = np.clip(tex * shade[:, :, None], 0, 1)
-tex = np.clip((tex - 0.5) * 1.06 + 0.5, 0, 1)  # gentle contrast
+shade = 0.62 + 0.38 * hs
+tex = np.clip(tex * shade[:, :, None] + 0.04, 0, 1)
+tex = np.clip((tex - 0.5) * 1.05 + 0.5, 0, 1)  # gentle contrast
 Image.fromarray((tex * 255).astype(np.uint8)).save(
     os.path.join(DATA, "texture.jpg"), quality=88)
 
@@ -186,9 +190,72 @@ for s in sites:
     e, gx, gy = sample(s["lon"], s["lat"])
     s["elev_dem"] = round(e, 1)
     s["gx"], s["gy"] = gx, gy
+for p in PLACES:
+    e, gx, gy = sample(p["lon"], p["lat"])
+    p["elev_dem"] = round(e, 1)
+    p["gx"], p["gy"] = gx, gy
+
+# ---------------------------------------------------------------- OSM vectors
+# Public Overpass mirrors are often blocked; use the Geofabrik Colombia PBF
+# (https://download.geofabrik.de/south-america/colombia/colombia-latest.osm.pbf)
+# with pyosmium and filter ways in the bbox. Requires: pip install pyosmium
+import subprocess, tempfile
+PBF = os.path.join(tempfile.gettempdir(), "colombia-latest.osm.pbf")
+if not os.path.exists(PBF):
+    subprocess.run(["curl", "-s", "-L", "-m", "550", "-o", PBF,
+                    "https://download.geofabrik.de/south-america/colombia/colombia-latest.osm.pbf"],
+                   check=True)
+import osmium
+S_, N_, W_, E_ = S, N, W, E
+KEYS = ("highway", "landuse", "natural", "waterway", "leisure")
+cats = {k: [] for k in ["forest", "urban", "farmland", "roads", "water"]}
+for obj in osmium.FileProcessor(PBF).with_locations():
+    if obj.type_str() != "w":
+        continue
+    tags = obj.tags
+    if not any(k in tags for k in KEYS):
+        continue
+    try:
+        geom = [[nd.lat, nd.lon] for nd in obj.nodes]
+    except Exception:
+        continue
+    if not geom:
+        continue
+    lats = [g[0] for g in geom]; lons = [g[1] for g in geom]
+    if max(lats) < S_ or min(lats) > N_ or max(lons) < W_ or min(lons) > E_:
+        continue
+    if "highway" in tags:
+        if tags["highway"] in ("motorway", "trunk", "primary", "secondary", "tertiary"):
+            cats["roads"].append(geom)
+    elif "waterway" in tags:
+        cats["water"].append(geom)
+    elif tags.get("natural") in ("wood", "scrub") or tags.get("landuse") == "forest" or tags.get("leisure") == "park":
+        cats["forest"].append(geom)
+    elif tags.get("landuse") in ("residential", "commercial", "industrial"):
+        cats["urban"].append(geom)
+    elif tags.get("landuse") in ("farmland", "orchard", "meadow", "grass"):
+        cats["farmland"].append(geom)
+
+def decimate(poly, maxpts):
+    n = len(poly)
+    if n <= maxpts:
+        return poly
+    step = -(-n // maxpts)
+    out = poly[::step]
+    if out[-1] != poly[-1]:
+        out.append(poly[-1])
+    return out
+
+for k, mx in {"forest": 30, "urban": 30, "farmland": 30, "roads": 14, "water": 14}.items():
+    cats[k] = [decimate(p, mx) for p in cats[k]]
+with open(os.path.join(DATA, "osm.json"), "w") as f:
+    json.dump(cats, f, separators=(",", ":"))
+print("osm:", {k: len(v) for k, v in cats.items()},
+      os.path.getsize(os.path.join(DATA, "osm.json")) // 1024, "KB")
 
 meta = {"bbox": {"S": S, "N": N, "W": W, "E": E}, "grid": {"w": GRID_W, "h": GRID_H},
         "hmin": hmin, "hmax": hmax, "width_m": width_m, "height_m": height_m,
+        "places": PLACES,
         "dem_source": "Mapbox terrain-rgb (SRTM/NASADEM) z13, ~19 m",
         "imagery": "Esri World Imagery z14", "exaggeration_default": 1.5}
 with open(os.path.join(DATA, "meta.json"), "w") as f:

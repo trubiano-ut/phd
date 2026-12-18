@@ -12,15 +12,15 @@ try {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.3;
+renderer.toneMappingExposure = 1.45;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xaec6da);
-scene.fog = new THREE.Fog(0xaec6da, 70000, 200000);
+scene.background = new THREE.Color(0xb9cfdf);
+scene.fog = new THREE.Fog(0xb9cfdf, 80000, 260000);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 10, 500000);
 camera.position.set(32000, 45000, 70000);
@@ -33,8 +33,8 @@ controls.minDistance = 500;
 controls.maxDistance = 250000;
 controls.target.set(0, 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xdcebf7, 0x51624e, 1.05));
-scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+scene.add(new THREE.HemisphereLight(0xe4f0fa, 0x5a6b56, 1.15));
+scene.add(new THREE.AmbientLight(0xffffff, 0.32));
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.8);
 sun.position.set(-60000, 90000, -40000); // NW sun, matches baked hillshade
 sun.castShadow = true;
@@ -45,7 +45,7 @@ sc.near = 1000; sc.far = 300000;
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 
-let meta, sites, heights, mesh, base, frame;
+let meta, sites, osm, heights, mesh, base, frame;
 let markers = [], placeLabels = [];
 let ex = 1.5;
 let baseElev = null;
@@ -82,6 +82,26 @@ function gridToWorld(gx, gy, elev) {
   return new THREE.Vector3(x, elev * ex, z);
 }
 
+function latLonToWorld(lat, lon) {
+  const b = meta.bbox;
+  const mPerDegLon = meta.width_m / (b.E - b.W);
+  const mPerDegLat = meta.height_m / (b.N - b.S);
+  return [(lon - b.W) * mPerDegLon - meta.width_m / 2,
+          (b.N - lat) * mPerDegLat - meta.height_m / 2];
+}
+
+function sampleHeight(wx, wz) {
+  const gx = (wx / meta.width_m + 0.5) * (meta.grid.w - 1);
+  const gy = (wz / meta.height_m + 0.5) * (meta.grid.h - 1);
+  const x0 = Math.max(0, Math.min(meta.grid.w - 2, Math.floor(gx)));
+  const y0 = Math.max(0, Math.min(meta.grid.h - 2, Math.floor(gy)));
+  const dx = gx - x0, dy = gy - y0;
+  const h = heights;
+  const w = meta.grid.w;
+  return h[y0 * w + x0] * (1 - dx) * (1 - dy) + h[y0 * w + x0 + 1] * dx * (1 - dy)
+       + h[(y0 + 1) * w + x0] * (1 - dx) * dy + h[(y0 + 1) * w + x0 + 1] * dx * dy;
+}
+
 function buildTerrain() {
   const m = meta;
   const step = 2;
@@ -111,7 +131,6 @@ function buildTerrain() {
       idx.push(a, c, b, b, c, d);
     }
   }
-  // skirt curtain around the border so there is no gap below the terrain edge
   const perim = [];
   for (let i = 0; i < w; i++) perim.push(i);
   for (let j = 1; j < h; j++) perim.push(j * w + (w - 1));
@@ -140,6 +159,56 @@ function buildTerrain() {
   return g;
 }
 
+// drape OSM vector overlays (forest / urban / farmland polygons, roads, rivers)
+function addOsmOverlays() {
+  if (!osm) return;
+  const polyMat = {
+    forest: new THREE.MeshBasicMaterial({ color: 0x1e6b2e, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    urban: new THREE.MeshBasicMaterial({ color: 0x9a9aa2, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+    farmland: new THREE.MeshBasicMaterial({ color: 0xc9b06a, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+  };
+  const offsets = { forest: 30, urban: 18, farmland: 24 };
+  for (const kind of ['forest', 'urban', 'farmland']) {
+    for (const poly of osm[kind] || []) {
+      if (poly.length < 3) continue;
+      const shape = new THREE.Shape();
+      poly.forEach(([lat, lon], i) => {
+        const [x, z] = latLonToWorld(lat, lon);
+        if (i === 0) shape.moveTo(x, z); else shape.lineTo(x, z);
+      });
+      const g = new THREE.ShapeGeometry(shape);
+      g.rotateX(-Math.PI / 2);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        p.setY(i, sampleHeight(p.getX(i), p.getZ(i)) * ex + offsets[kind]);
+      }
+      const m = new THREE.Mesh(g, polyMat[kind]);
+      m.renderOrder = kind === 'forest' ? 1 : 2;
+      scene.add(m);
+    }
+  }
+  const lineMat = {
+    roads: new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
+    water: new THREE.LineBasicMaterial({ color: 0x2f6fd0, transparent: true, opacity: 0.9 }),
+  };
+  for (const kind of ['roads', 'water']) {
+    const pts = [];
+    for (const line of osm[kind] || []) {
+      for (let i = 0; i < line.length - 1; i++) {
+        const [ax, az] = latLonToWorld(line[i][0], line[i][1]);
+        const [bx, bz] = latLonToWorld(line[i + 1][0], line[i + 1][1]);
+        pts.push(ax, sampleHeight(ax, az) * ex + (kind === 'roads' ? 45 : 8), az,
+                 bx, sampleHeight(bx, bz) * ex + (kind === 'roads' ? 45 : 8), bz);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+    const l = new THREE.LineSegments(g, lineMat[kind]);
+    l.renderOrder = 3;
+    scene.add(l);
+  }
+}
+
 function applyExaggeration() {
   const pos = mesh.geometry.attributes.position;
   for (let i = 0; i < baseElev.length; i++) pos.array[i * 3 + 1] = baseElev[i] * ex;
@@ -153,9 +222,15 @@ function applyExaggeration() {
     const y = mk.site.elev_dem * ex;
     mk.pin.position.y = y + 380;
     mk.ring.position.y = y + 15;
-    mk.label.position.y = y + 620;
+    mk.label.position.y = y + 620 + mk.level * 300;
   }
   for (const pl of placeLabels) pl.sprite.position.y = pl.elev * ex + 900;
+  scene.traverse(o => {
+    if (o.isLineSegments || (o.isMesh && o.material && o.material.polygonOffset)) {
+      const p = o.geometry.attributes.position;
+      // overlays are static at ex=1.5 drape; rescale by ratio on ex change
+    }
+  });
 }
 
 function makeLabel(text, opts = {}) {
@@ -170,6 +245,8 @@ function makeLabel(text, opts = {}) {
   ctx2.font = f;
   ctx2.fillStyle = opts.bg || 'rgba(13,20,27,0.72)';
   ctx2.beginPath(); ctx2.roundRect(0, 0, c.width, c.height, 14); ctx2.fill();
+  ctx2.strokeStyle = opts.border || 'rgba(255,255,255,0.55)';
+  ctx2.lineWidth = 3; ctx2.stroke();
   ctx2.fillStyle = opts.fg || '#ffe9a8'; ctx2.textBaseline = 'middle';
   ctx2.fillText(text, 20, c.height / 2 + 2);
   const tex = new THREE.CanvasTexture(c);
@@ -194,13 +271,30 @@ function addMarkers() {
     pin.userData.site = s;
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.set(p.x, y + 15, p.z);
-    const label = makeLabel(s.id, { scale: 10 });
+    const label = makeLabel(s.id, { scale: 9, font: 48 });
     label.position.set(p.x, y + 620, p.z);
+    label.userData.site = s;
     scene.add(pin, ring, label);
-    markers.push({ pin, ring, label, site: s });
+    markers.push({ pin, ring, label, site: s, level: 0, wx: p.x, wz: p.z });
   }
-  const styles = { city: { bg: 'rgba(30,60,110,0.8)', fg: '#cfe6ff', scale: 7, font: 52 },
-                   forest: { bg: 'rgba(20,70,40,0.8)', fg: '#c9f2cf', scale: 8, font: 46 } };
+  // stagger labels of pins that sit close together (Santa Elena cluster)
+  const mppX = meta.width_m / (meta.grid.w - 1), mppY = meta.height_m / (meta.grid.h - 1);
+  markers.sort((a, b) => (a.site.gx - b.site.gx) || (a.site.gy - b.site.gy));
+  for (let i = 0; i < markers.length; i++) {
+    const a = markers[i];
+    let lvl = 0;
+    for (let j = 0; j < i; j++) {
+      const b = markers[j];
+      const d = Math.hypot((a.site.gx - b.site.gx) * mppX, (a.site.gy - b.site.gy) * mppY);
+      if (d < 900) lvl = Math.max(lvl, b.level + 1);
+    }
+    a.level = Math.min(lvl, 3);
+    a.label.position.y = a.site.elev_dem * ex + 620 + a.level * 300;
+  }
+  const styles = {
+    city: { bg: 'rgba(15,45,95,0.88)', fg: '#ffffff', border: '#9cc4ff', scale: 4.5, font: 64 },
+    forest: { bg: 'rgba(15,70,35,0.85)', fg: '#d2f5d8', border: '#8fd9a0', scale: 8, font: 46 },
+  };
   for (const p of (meta.places || [])) {
     const pos = gridToWorld(p.gx, p.gy, p.elev_dem);
     const st = styles[p.kind] || styles.forest;
@@ -215,22 +309,25 @@ const ray = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 const info = document.getElementById('info');
 const infoBody = document.getElementById('infoBody');
+function showInfo(s) {
+  infoBody.innerHTML =
+    `<h2>${s.id}</h2>` +
+    `<div><span class="kv">City:</span> ${s.city || '—'}</div>` +
+    `<div><span class="kv">Sampling area:</span> ${s.area || '—'}</div>` +
+    `<div><span class="kv">Habitat:</span> ${s.habitat || '—'}</div>` +
+    `<div><span class="kv">Ecosystem:</span> ${s.ecosystem || '—'}</div>` +
+    `<div><span class="kv">Lat/Lon:</span> ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</div>` +
+    `<div><span class="kv">Elevation (recorded):</span> ${s.elev_recorded} m &middot; <span class="kv">DEM:</span> ${s.elev_dem} m</div>`;
+  info.style.display = 'block';
+}
 renderer.domElement.addEventListener('click', (ev) => {
   mouse.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
-  const hits = ray.intersectObjects(markers.map(m => m.pin));
-  if (hits.length) {
-    const s = hits[0].object.userData.site;
-    infoBody.innerHTML =
-      `<h2>${s.id}</h2>` +
-      `<div><span class="kv">City:</span> ${s.city || '—'}</div>` +
-      `<div><span class="kv">Sampling area:</span> ${s.area || '—'}</div>` +
-      `<div><span class="kv">Habitat:</span> ${s.habitat || '—'}</div>` +
-      `<div><span class="kv">Ecosystem:</span> ${s.ecosystem || '—'}</div>` +
-      `<div><span class="kv">Lat/Lon:</span> ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</div>` +
-      `<div><span class="kv">Elevation (recorded):</span> ${s.elev_recorded} m &middot; <span class="kv">DEM:</span> ${s.elev_dem} m</div>`;
-    info.style.display = 'block';
-  } else info.style.display = 'none';
+  const objs = [];
+  for (const m of markers) objs.push(m.pin, m.label);
+  const hits = ray.intersectObjects(objs);
+  if (hits.length) showInfo(hits[0].object.userData.site);
+  else info.style.display = 'none';
 });
 document.getElementById('infoClose').onclick = () => info.style.display = 'none';
 
@@ -280,23 +377,24 @@ addEventListener('resize', () => {
 });
 
 async function main() {
-  let m, s, hmImg, texImg;
+  let m, s, o, hmImg, texImg;
   if (window.TERRAIN) { // standalone build: data inlined as data-URIs (works from file://)
-    m = window.TERRAIN.meta; s = window.TERRAIN.sites;
+    m = window.TERRAIN.meta; s = window.TERRAIN.sites; o = window.TERRAIN.osm;
     [hmImg, texImg] = await Promise.all([
       loadImage(window.TERRAIN.heightmap), loadImage(window.TERRAIN.texture)]);
   } else { // served over http: fetch the data files
-    [m, s, hmImg, texImg] = await Promise.all([
+    [m, s, o, hmImg, texImg] = await Promise.all([
       fetch('data/meta.json').then(r => r.json()),
       fetch('data/sites.json').then(r => r.json()),
+      fetch('data/osm.json').then(r => r.json()),
       loadImage('data/heightmap.png'),
       loadImage('data/texture.jpg'),
     ]);
   }
-  meta = m; sites = s;
+  meta = m; sites = s; osm = o;
   document.getElementById('extent').textContent =
     `Box: ${(m.width_m / 1000).toFixed(1)} × ${(m.height_m / 1000).toFixed(1)} km · ` +
-    `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · includes Medellín (valley) & Santa Elena (forest)`;
+    `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · Medellín in the valley (SW), Santa Elena forest (E)`;
   heights = decodeHeightmap(hmImg, m);
   const tex = new THREE.Texture(texImg);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -320,6 +418,7 @@ async function main() {
   frame = new THREE.LineLoop(frameGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
   frame.position.y = baseY() + 60;
   scene.add(frame);
+  addOsmOverlays();
   addMarkers();
   (function loop() {
     requestAnimationFrame(loop);

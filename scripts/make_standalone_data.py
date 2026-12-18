@@ -21,11 +21,12 @@ hm64 = base64.b64encode(buf.getvalue()).decode()
 tex64 = base64.b64encode(open(os.path.join(DATA, "texture.jpg"), "rb").read()).decode()
 meta = open(os.path.join(DATA, "meta.json")).read()
 sites = open(os.path.join(DATA, "sites.json")).read()
+osm = open(os.path.join(DATA, "osm.json")).read()
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w") as f:
     f.write(
-        'window.TERRAIN={meta:%s,sites:%s,texture:"data:image/jpeg;base64,%s",'
-        'heightmap:"data:image/png;base64,%s"};\n' % (meta, sites, tex64, hm64)
+        'window.TERRAIN={meta:%s,sites:%s,osm:%s,texture:"data:image/jpeg;base64,%s",'
+        'heightmap:"data:image/png;base64,%s"};\n' % (meta, sites, osm, tex64, hm64)
     )
 print("wrote", OUT, os.path.getsize(OUT), "bytes")
