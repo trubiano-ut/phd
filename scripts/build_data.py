@@ -61,8 +61,8 @@ PLACES = [
 ]
 print(f"bbox S={S:.5f} N={N:.5f} W={W:.5f} E={E:.5f}")
 
-Z_DEM, Z_IMG = 13, 15
-GRID_W = 1920
+Z_DEM, Z_IMG, Z_INSET, GRID_W = 13, 15, 16, 1920
+INSET = (6.215, 6.285, -75.615, -75.505)  # S, N, W, E — central Medellin core
 
 def tile_range(z, s, n, w, e):
     n2 = 2 ** z
@@ -85,8 +85,9 @@ def fetch(url, path, tries=3):
         except Exception:
             pass
 
-def fetch_set(z, folder, prefix, url_fmt):
-    x0, x1, y0, y1 = tile_range(z, S, N, W, E)
+def fetch_set(z, folder, prefix, url_fmt, bbox=None):
+    s_, n_, w_, e_ = bbox or (S, N, W, E)
+    x0, x1, y0, y1 = tile_range(z, s_, n_, w_, e_)
     jobs = [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
     print(f"{prefix}: z{z} tiles {x1-x0+1}x{y1-y0+1} = {len(jobs)}")
     with ThreadPoolExecutor(max_workers=16) as ex:
@@ -97,9 +98,15 @@ fetch_set(Z_DEM, TILES_DEM, "DEM",
           "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png")
 fetch_set(Z_IMG, TILES_IMG, "IMG",
           "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}")
+TILES_IN = os.path.join(ROOT, "tiles_inset")
+os.makedirs(TILES_IN, exist_ok=True)
+fetch_set(Z_INSET, TILES_IN, "INSET",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          bbox=INSET)
 
-def mosaic(z, folder):
-    x0, x1, y0, y1 = tile_range(z, S, N, W, E)
+def mosaic(z, folder, bbox=None):
+    s_, n_, w_, e_ = bbox or (S, N, W, E)
+    x0, x1, y0, y1 = tile_range(z, s_, n_, w_, e_)
     w = (x1 - x0 + 1) * 256; h = (y1 - y0 + 1) * 256
     out = Image.new("RGB", (w, h))
     for x in range(x0, x1 + 1):
@@ -110,13 +117,14 @@ def mosaic(z, folder):
                           ((x - x0) * 256, (y - y0) * 256))
     return out, x0, y0
 
-def crop_to_bbox(img, z, x0, y0):
+def crop_to_bbox(img, z, x0, y0, bbox=None):
+    s_, n_, w_, e_ = bbox or (S, N, W, E)
     n2 = 2 ** z
     def px(lon): return (lon + 180.0) / 360.0 * n2 * 256 - x0 * 256
     def py(lat):
         r = math.radians(lat)
         return (1.0 - math.log(math.tan(r) + 1.0 / math.cos(r)) / math.pi) / 2.0 * n2 * 256 - y0 * 256
-    l, t = px(W), py(N); r, b = px(E), py(S)
+    l, t = px(w_), py(n_); r, b = px(e_), py(s_)
     return img.crop((int(l), int(t), int(math.ceil(r)), int(math.ceil(b))))
 
 dem_tiles, dx0, dy0 = mosaic(Z_DEM, TILES_DEM)
@@ -139,6 +147,15 @@ h = dem_full[:, :, 0] * 256.0 + dem_full[:, :, 1] + dem_full[:, :, 2] / 256.0 - 
 dem = np.asarray(Image.fromarray(h.astype(np.float32)).resize((GRID_W, GRID_H), Image.BILINEAR),
                  dtype=np.float32)
 img = img_crop.resize((GRID_W, GRID_H), Image.BILINEAR)
+# paste the higher-resolution z17 Medellin inset onto the grid
+in_tiles, ix0b, iy0b = mosaic(Z_INSET, TILES_IN, bbox=INSET)
+in_crop = crop_to_bbox(in_tiles, Z_INSET, ix0b, iy0b, bbox=INSET)
+iS, iN, iW, iE = INSET
+gx0 = int((iW - W) / (E - W) * GRID_W); gx1 = int((iE - W) / (E - W) * GRID_W)
+gy0 = int((N - iN) / (N - S) * GRID_H); gy1 = int((N - iS) / (N - S) * GRID_H)
+inset = in_crop.resize((gx1 - gx0, gy1 - gy0), Image.BILINEAR)
+img.paste(inset, (gx0, gy0))
+print(f"inset z{Z_INSET} pasted at grid rect {gx1-gx0}x{gy1-gy0}")
 
 # hillshade (sun NW, alt 45 deg)
 px_m = width_m / GRID_W; py_m = height_m / GRID_H
@@ -152,7 +169,7 @@ hs = np.clip(hs, 0, 1)
 
 # bake hillshade into the imagery (brighter base so the scene reads clearly)
 tex = np.asarray(img, dtype=np.float64) / 255.0
-shade = 0.62 + 0.38 * hs
+shade = 0.78 + 0.22 * hs
 tex = np.clip(tex * shade[:, :, None] + 0.04, 0, 1)
 tex = np.clip((tex - 0.5) * 1.05 + 0.5, 0, 1)  # gentle contrast
 Image.fromarray((tex * 255).astype(np.uint8)).save(
@@ -207,8 +224,9 @@ if not os.path.exists(PBF):
                    check=True)
 import osmium
 S_, N_, W_, E_ = S, N, W, E
-KEYS = ("highway", "landuse", "natural", "waterway", "leisure")
+KEYS = ("highway", "landuse", "natural", "waterway", "leisure", "building")
 cats = {k: [] for k in ["forest", "urban", "farmland", "roads", "water"]}
+buildings = []
 for obj in osmium.FileProcessor(PBF).with_locations():
     if obj.type_str() != "w":
         continue
@@ -224,7 +242,24 @@ for obj in osmium.FileProcessor(PBF).with_locations():
     lats = [g[0] for g in geom]; lons = [g[1] for g in geom]
     if max(lats) < S_ or min(lats) > N_ or max(lons) < W_ or min(lons) > E_:
         continue
-    if "highway" in tags:
+    if "building" in tags:
+        hgt = 8.0
+        if "height" in tags:
+            try: hgt = min(120.0, float(str(tags["height"]).replace("m", "").replace(",", ".")))
+            except ValueError: pass
+        elif "building:levels" in tags:
+            try: hgt = min(120.0, float(tags["building:levels"]) * 3.0 + 2.0)
+            except ValueError: pass
+        m_per_deg_lon = 111320.0 * math.cos(math.radians((S_ + N_) / 2))
+        w_m = (max(lons) - min(lons)) * m_per_deg_lon
+        d_m = (max(lats) - min(lats)) * 111320.0
+        if w_m < 4 or d_m < 4:
+            continue
+        clat, clon = (min(lats) + max(lats)) / 2, (min(lons) + max(lons)) / 2
+        cx = (clon - W_) / (E_ - W_) * width_m - width_m / 2
+        cz = (N_ - clat) / (N_ - S_) * height_m - height_m / 2
+        buildings.append([round(cx, 1), round(cz, 1), round(w_m, 1), round(d_m, 1), round(hgt, 1)])
+    elif "highway" in tags:
         if tags["highway"] in ("motorway", "trunk", "primary", "secondary", "tertiary"):
             cats["roads"].append(geom)
     elif "waterway" in tags:
@@ -252,6 +287,12 @@ with open(os.path.join(DATA, "osm.json"), "w") as f:
     json.dump(cats, f, separators=(",", ":"))
 print("osm:", {k: len(v) for k, v in cats.items()},
       os.path.getsize(os.path.join(DATA, "osm.json")) // 1024, "KB")
+buildings.sort(key=lambda b: -(b[2] * b[3]))
+buildings = buildings[:120000]
+with open(os.path.join(DATA, "buildings.json"), "w") as f:
+    json.dump(buildings, f, separators=(",", ":"))
+print("buildings:", len(buildings),
+      os.path.getsize(os.path.join(DATA, "buildings.json")) // 1024, "KB")
 
 meta = {"bbox": {"S": S, "N": N, "W": W, "E": E}, "grid": {"w": GRID_W, "h": GRID_H},
         "hmin": hmin, "hmax": hmax, "width_m": width_m, "height_m": height_m,

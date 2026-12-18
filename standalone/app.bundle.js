@@ -18248,6 +18248,130 @@
     vertexPosition.y += _rotatedPosition.y;
     vertexPosition.applyMatrix4(_viewWorldMatrix);
   }
+  var InstancedBufferAttribute = class extends BufferAttribute {
+    constructor(array, itemSize, normalized, meshPerAttribute = 1) {
+      super(array, itemSize, normalized);
+      this.isInstancedBufferAttribute = true;
+      this.meshPerAttribute = meshPerAttribute;
+    }
+    copy(source) {
+      super.copy(source);
+      this.meshPerAttribute = source.meshPerAttribute;
+      return this;
+    }
+    toJSON() {
+      const data = super.toJSON();
+      data.meshPerAttribute = this.meshPerAttribute;
+      data.isInstancedBufferAttribute = true;
+      return data;
+    }
+  };
+  var _instanceLocalMatrix = /* @__PURE__ */ new Matrix4();
+  var _instanceWorldMatrix = /* @__PURE__ */ new Matrix4();
+  var _instanceIntersects = [];
+  var _box3 = /* @__PURE__ */ new Box3();
+  var _identity = /* @__PURE__ */ new Matrix4();
+  var _mesh$1 = /* @__PURE__ */ new Mesh();
+  var _sphere$3 = /* @__PURE__ */ new Sphere();
+  var InstancedMesh = class extends Mesh {
+    constructor(geometry, material, count) {
+      super(geometry, material);
+      this.isInstancedMesh = true;
+      this.instanceMatrix = new InstancedBufferAttribute(new Float32Array(count * 16), 16);
+      this.instanceColor = null;
+      this.count = count;
+      this.boundingBox = null;
+      this.boundingSphere = null;
+      for (let i = 0; i < count; i++) {
+        this.setMatrixAt(i, _identity);
+      }
+    }
+    computeBoundingBox() {
+      const geometry = this.geometry;
+      const count = this.count;
+      if (this.boundingBox === null) {
+        this.boundingBox = new Box3();
+      }
+      if (geometry.boundingBox === null) {
+        geometry.computeBoundingBox();
+      }
+      this.boundingBox.makeEmpty();
+      for (let i = 0; i < count; i++) {
+        this.getMatrixAt(i, _instanceLocalMatrix);
+        _box3.copy(geometry.boundingBox).applyMatrix4(_instanceLocalMatrix);
+        this.boundingBox.union(_box3);
+      }
+    }
+    computeBoundingSphere() {
+      const geometry = this.geometry;
+      const count = this.count;
+      if (this.boundingSphere === null) {
+        this.boundingSphere = new Sphere();
+      }
+      if (geometry.boundingSphere === null) {
+        geometry.computeBoundingSphere();
+      }
+      this.boundingSphere.makeEmpty();
+      for (let i = 0; i < count; i++) {
+        this.getMatrixAt(i, _instanceLocalMatrix);
+        _sphere$3.copy(geometry.boundingSphere).applyMatrix4(_instanceLocalMatrix);
+        this.boundingSphere.union(_sphere$3);
+      }
+    }
+    copy(source, recursive) {
+      super.copy(source, recursive);
+      this.instanceMatrix.copy(source.instanceMatrix);
+      if (source.instanceColor !== null) this.instanceColor = source.instanceColor.clone();
+      this.count = source.count;
+      if (source.boundingBox !== null) this.boundingBox = source.boundingBox.clone();
+      if (source.boundingSphere !== null) this.boundingSphere = source.boundingSphere.clone();
+      return this;
+    }
+    getColorAt(index, color) {
+      color.fromArray(this.instanceColor.array, index * 3);
+    }
+    getMatrixAt(index, matrix) {
+      matrix.fromArray(this.instanceMatrix.array, index * 16);
+    }
+    raycast(raycaster, intersects2) {
+      const matrixWorld = this.matrixWorld;
+      const raycastTimes = this.count;
+      _mesh$1.geometry = this.geometry;
+      _mesh$1.material = this.material;
+      if (_mesh$1.material === void 0) return;
+      if (this.boundingSphere === null) this.computeBoundingSphere();
+      _sphere$3.copy(this.boundingSphere);
+      _sphere$3.applyMatrix4(matrixWorld);
+      if (raycaster.ray.intersectsSphere(_sphere$3) === false) return;
+      for (let instanceId = 0; instanceId < raycastTimes; instanceId++) {
+        this.getMatrixAt(instanceId, _instanceLocalMatrix);
+        _instanceWorldMatrix.multiplyMatrices(matrixWorld, _instanceLocalMatrix);
+        _mesh$1.matrixWorld = _instanceWorldMatrix;
+        _mesh$1.raycast(raycaster, _instanceIntersects);
+        for (let i = 0, l = _instanceIntersects.length; i < l; i++) {
+          const intersect = _instanceIntersects[i];
+          intersect.instanceId = instanceId;
+          intersect.object = this;
+          intersects2.push(intersect);
+        }
+        _instanceIntersects.length = 0;
+      }
+    }
+    setColorAt(index, color) {
+      if (this.instanceColor === null) {
+        this.instanceColor = new InstancedBufferAttribute(new Float32Array(this.instanceMatrix.count * 3), 3);
+      }
+      color.toArray(this.instanceColor.array, index * 3);
+    }
+    setMatrixAt(index, matrix) {
+      matrix.toArray(this.instanceMatrix.array, index * 16);
+    }
+    updateMorphTargets() {
+    }
+    dispose() {
+      this.dispatchEvent({ type: "dispose" });
+    }
+  };
   var LineBasicMaterial = class extends Material {
     constructor(parameters) {
       super();
@@ -22322,12 +22446,16 @@
   var meta;
   var sites;
   var osm;
+  var buildings;
   var heights;
   var mesh;
   var base;
   var frame;
+  var buildingMesh;
+  var overlayGroup;
   var markers = [];
   var placeLabels = [];
+  var buildingBase = [];
   var ex = 1.5;
   var baseElev = null;
   var skirtTop = [];
@@ -22436,12 +22564,35 @@
     g.computeVertexNormals();
     return g;
   }
+  function addBuildings() {
+    if (!buildings || !buildings.length) return;
+    const geo = new BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    const mat = new MeshStandardMaterial({ color: 16777215, roughness: 0.85 });
+    buildingMesh = new InstancedMesh(geo, mat, buildings.length);
+    buildingMesh.castShadow = true;
+    buildingMesh.receiveShadow = true;
+    const m4 = new Matrix4(), q = new Quaternion(), v = new Vector3(), s = new Vector3();
+    const col = new Color();
+    buildings.forEach((b, i) => {
+      buildingBase.push(b);
+      const ground = sampleHeight(b[0], b[1]) * ex;
+      v.set(b[0], ground, b[1]);
+      s.set(b[2], b[4] * ex, b[3]);
+      m4.compose(v, q, s);
+      buildingMesh.setMatrixAt(i, m4);
+      col.setHSL(0.08 + Math.random() * 0.05, 0.05 + Math.random() * 0.08, 0.55 + Math.random() * 0.3);
+      buildingMesh.setColorAt(i, col);
+    });
+    scene.add(buildingMesh);
+  }
   function addOsmOverlays() {
     if (!osm) return;
+    overlayGroup = new Group();
     const polyMat = {
-      forest: new MeshBasicMaterial({ color: 1993518, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-      urban: new MeshBasicMaterial({ color: 10132130, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
-      farmland: new MeshBasicMaterial({ color: 13217898, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+      forest: new MeshBasicMaterial({ color: 1993518, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      urban: new MeshBasicMaterial({ color: 10132130, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+      farmland: new MeshBasicMaterial({ color: 13217898, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
     };
     const offsets = { forest: 30, urban: 18, farmland: 24 };
     for (const kind of ["forest", "urban", "farmland"]) {
@@ -22461,7 +22612,7 @@
         }
         const m = new Mesh(g, polyMat[kind]);
         m.renderOrder = kind === "forest" ? 1 : 2;
-        scene.add(m);
+        overlayGroup.add(m);
       }
     }
     const lineMat = {
@@ -22488,8 +22639,10 @@
       g.setAttribute("position", new BufferAttribute(new Float32Array(pts), 3));
       const l = new LineSegments(g, lineMat[kind]);
       l.renderOrder = 3;
-      scene.add(l);
+      overlayGroup.add(l);
     }
+    overlayGroup.visible = false;
+    scene.add(overlayGroup);
   }
   function applyExaggeration() {
     const pos = mesh.geometry.attributes.position;
@@ -22507,11 +22660,17 @@
       mk.label.position.y = y + 620 + mk.level * 300;
     }
     for (const pl of placeLabels) pl.sprite.position.y = pl.elev * ex + 900;
-    scene.traverse((o) => {
-      if (o.isLineSegments || o.isMesh && o.material && o.material.polygonOffset) {
-        const p = o.geometry.attributes.position;
+    if (buildingMesh) {
+      const m4 = new Matrix4(), q = new Quaternion(), v = new Vector3(), s = new Vector3();
+      for (let i = 0; i < buildingBase.length; i++) {
+        const b = buildingBase[i];
+        v.set(b[0], sampleHeight(b[0], b[1]) * ex, b[1]);
+        s.set(b[2], b[4] * ex, b[3]);
+        m4.compose(v, q, s);
+        buildingMesh.setMatrixAt(i, m4);
       }
-    });
+      buildingMesh.instanceMatrix.needsUpdate = true;
+    }
   }
   function makeLabel(text, opts = {}) {
     const scale = opts.scale || 12;
@@ -22612,6 +22771,12 @@
   document.getElementById("labels").onchange = (e) => {
     for (const m of markers) m.label.visible = e.target.checked;
   };
+  document.getElementById("buildings").onchange = (e) => {
+    if (buildingMesh) buildingMesh.visible = e.target.checked;
+  };
+  document.getElementById("overlays").onchange = (e) => {
+    if (overlayGroup) overlayGroup.visible = e.target.checked;
+  };
   document.getElementById("top").onclick = () => {
     camera.position.set(0, 15e4, 1e3);
     controls.target.set(0, 0, 0);
@@ -22649,20 +22814,22 @@
     renderer.setSize(innerWidth, innerHeight);
   });
   async function main() {
-    let m, s, o, hmImg, texImg;
+    let m, s, o, b, hmImg, texImg;
     if (window.TERRAIN) {
       m = window.TERRAIN.meta;
       s = window.TERRAIN.sites;
       o = window.TERRAIN.osm;
+      b = window.TERRAIN.buildings;
       [hmImg, texImg] = await Promise.all([
         loadImage(window.TERRAIN.heightmap),
         loadImage(window.TERRAIN.texture)
       ]);
     } else {
-      [m, s, o, hmImg, texImg] = await Promise.all([
+      [m, s, o, b, hmImg, texImg] = await Promise.all([
         fetch("data/meta.json").then((r) => r.json()),
         fetch("data/sites.json").then((r) => r.json()),
         fetch("data/osm.json").then((r) => r.json()),
+        fetch("data/buildings.json").then((r) => r.json()),
         loadImage("data/heightmap.png"),
         loadImage("data/texture.jpg")
       ]);
@@ -22670,6 +22837,7 @@
     meta = m;
     sites = s;
     osm = o;
+    buildings = b;
     document.getElementById("extent").textContent = `Box: ${(m.width_m / 1e3).toFixed(1)} \xD7 ${(m.height_m / 1e3).toFixed(1)} km \xB7 elevation ${Math.round(m.hmin)}\u2013${Math.round(m.hmax)} m \xB7 Medell\xEDn in the valley (SW), Santa Elena forest (E)`;
     heights = decodeHeightmap(hmImg, m);
     const tex = new Texture(texImg);
@@ -22698,6 +22866,7 @@
     frame.position.y = baseY() + 60;
     scene.add(frame);
     addOsmOverlays();
+    addBuildings();
     addMarkers();
     (function loop() {
       requestAnimationFrame(loop);

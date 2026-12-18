@@ -45,8 +45,9 @@ sc.near = 1000; sc.far = 300000;
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 
-let meta, sites, osm, heights, mesh, base, frame;
+let meta, sites, osm, buildings, heights, mesh, base, frame, buildingMesh, overlayGroup;
 let markers = [], placeLabels = [];
+const buildingBase = [];
 let ex = 1.5;
 let baseElev = null;
 let skirtTop = [], skirtBot = [];
@@ -159,13 +160,38 @@ function buildTerrain() {
   return g;
 }
 
+// 3D buildings from OSM, extruded boxes draped on the terrain (Google-Earth style)
+function addBuildings() {
+  if (!buildings || !buildings.length) return;
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  geo.translate(0, 0.5, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  buildingMesh = new THREE.InstancedMesh(geo, mat, buildings.length);
+  buildingMesh.castShadow = true;
+  buildingMesh.receiveShadow = true;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+  const col = new THREE.Color();
+  buildings.forEach((b, i) => {
+    buildingBase.push(b);
+    const ground = sampleHeight(b[0], b[1]) * ex;
+    v.set(b[0], ground, b[1]);
+    s.set(b[2], b[4] * ex, b[3]);
+    m4.compose(v, q, s);
+    buildingMesh.setMatrixAt(i, m4);
+    col.setHSL(0.08 + Math.random() * 0.05, 0.05 + Math.random() * 0.08, 0.55 + Math.random() * 0.3);
+    buildingMesh.setColorAt(i, col);
+  });
+  scene.add(buildingMesh);
+}
+
 // drape OSM vector overlays (forest / urban / farmland polygons, roads, rivers)
 function addOsmOverlays() {
   if (!osm) return;
+  overlayGroup = new THREE.Group();
   const polyMat = {
-    forest: new THREE.MeshBasicMaterial({ color: 0x1e6b2e, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-    urban: new THREE.MeshBasicMaterial({ color: 0x9a9aa2, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
-    farmland: new THREE.MeshBasicMaterial({ color: 0xc9b06a, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+    forest: new THREE.MeshBasicMaterial({ color: 0x1e6b2e, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    urban: new THREE.MeshBasicMaterial({ color: 0x9a9aa2, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+    farmland: new THREE.MeshBasicMaterial({ color: 0xc9b06a, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
   const offsets = { forest: 30, urban: 18, farmland: 24 };
   for (const kind of ['forest', 'urban', 'farmland']) {
@@ -184,7 +210,7 @@ function addOsmOverlays() {
       }
       const m = new THREE.Mesh(g, polyMat[kind]);
       m.renderOrder = kind === 'forest' ? 1 : 2;
-      scene.add(m);
+      overlayGroup.add(m);
     }
   }
   const lineMat = {
@@ -205,8 +231,10 @@ function addOsmOverlays() {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
     const l = new THREE.LineSegments(g, lineMat[kind]);
     l.renderOrder = 3;
-    scene.add(l);
+    overlayGroup.add(l);
   }
+  overlayGroup.visible = false; // off by default for a Google-Earth-like raw imagery look
+  scene.add(overlayGroup);
 }
 
 function applyExaggeration() {
@@ -225,12 +253,17 @@ function applyExaggeration() {
     mk.label.position.y = y + 620 + mk.level * 300;
   }
   for (const pl of placeLabels) pl.sprite.position.y = pl.elev * ex + 900;
-  scene.traverse(o => {
-    if (o.isLineSegments || (o.isMesh && o.material && o.material.polygonOffset)) {
-      const p = o.geometry.attributes.position;
-      // overlays are static at ex=1.5 drape; rescale by ratio on ex change
+  if (buildingMesh) {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+    for (let i = 0; i < buildingBase.length; i++) {
+      const b = buildingBase[i];
+      v.set(b[0], sampleHeight(b[0], b[1]) * ex, b[1]);
+      s.set(b[2], b[4] * ex, b[3]);
+      m4.compose(v, q, s);
+      buildingMesh.setMatrixAt(i, m4);
     }
-  });
+    buildingMesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 function makeLabel(text, opts = {}) {
@@ -339,6 +372,12 @@ document.getElementById('ex').oninput = (e) => {
 document.getElementById('labels').onchange = (e) => {
   for (const m of markers) m.label.visible = e.target.checked;
 };
+document.getElementById('buildings').onchange = (e) => {
+  if (buildingMesh) buildingMesh.visible = e.target.checked;
+};
+document.getElementById('overlays').onchange = (e) => {
+  if (overlayGroup) overlayGroup.visible = e.target.checked;
+};
 document.getElementById('top').onclick = () => {
   camera.position.set(0, 150000, 1000);
   controls.target.set(0, 0, 0); controls.update();
@@ -377,21 +416,22 @@ addEventListener('resize', () => {
 });
 
 async function main() {
-  let m, s, o, hmImg, texImg;
+  let m, s, o, b, hmImg, texImg;
   if (window.TERRAIN) { // standalone build: data inlined as data-URIs (works from file://)
-    m = window.TERRAIN.meta; s = window.TERRAIN.sites; o = window.TERRAIN.osm;
+    m = window.TERRAIN.meta; s = window.TERRAIN.sites; o = window.TERRAIN.osm; b = window.TERRAIN.buildings;
     [hmImg, texImg] = await Promise.all([
       loadImage(window.TERRAIN.heightmap), loadImage(window.TERRAIN.texture)]);
   } else { // served over http: fetch the data files
-    [m, s, o, hmImg, texImg] = await Promise.all([
+    [m, s, o, b, hmImg, texImg] = await Promise.all([
       fetch('data/meta.json').then(r => r.json()),
       fetch('data/sites.json').then(r => r.json()),
       fetch('data/osm.json').then(r => r.json()),
+      fetch('data/buildings.json').then(r => r.json()),
       loadImage('data/heightmap.png'),
       loadImage('data/texture.jpg'),
     ]);
   }
-  meta = m; sites = s; osm = o;
+  meta = m; sites = s; osm = o; buildings = b;
   document.getElementById('extent').textContent =
     `Box: ${(m.width_m / 1000).toFixed(1)} × ${(m.height_m / 1000).toFixed(1)} km · ` +
     `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · Medellín in the valley (SW), Santa Elena forest (E)`;
@@ -419,6 +459,7 @@ async function main() {
   frame.position.y = baseY() + 60;
   scene.add(frame);
   addOsmOverlays();
+  addBuildings();
   addMarkers();
   (function loop() {
     requestAnimationFrame(loop);
