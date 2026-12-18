@@ -8,9 +8,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2433.6,
-  "gx": 1149.4810000000434,
-  "gy": 1922.4648408358314
+  "elev_dem": 2434.3,
+  "gx": 1839.5290000000696,
+  "gy": 3076.35881511225
  },
  {
   "id": "TRG141.P",
@@ -21,9 +21,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2430.5,
-  "gx": 1152.2424878048087,
-  "gy": 1929.340144891651
+  "elev_dem": 2429.4,
+  "gx": 1843.9482439023282,
+  "gy": 3087.3607860140955
  },
  {
   "id": "TRG152.P",
@@ -34,9 +34,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2514.8,
-  "gx": 1215.9439268292815,
-  "gy": 2039.2011321933123
+  "elev_dem": 2514.9,
+  "gx": 1945.8904634146554,
+  "gy": 3263.162085233415
  },
  {
   "id": "TRG156.P",
@@ -47,9 +47,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2439.0,
-  "gx": 1150.2298780487727,
-  "gy": 1925.4786751168774
+  "elev_dem": 2439.1,
+  "gx": 1840.7274390243779,
+  "gy": 3081.181600663819
  },
  {
   "id": "TRG158.P",
@@ -60,9 +60,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2414.9,
-  "gx": 1150.2298780487727,
-  "gy": 1914.318051555235
+  "elev_dem": 2414.2,
+  "gx": 1840.7274390243779,
+  "gy": 3063.3221933307414
  },
  {
   "id": "TRG160.P",
@@ -73,9 +73,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2423.3,
-  "gx": 1148.5449024390616,
-  "gy": 1912.9524021552031
+  "elev_dem": 2422.6,
+  "gx": 1838.0309512195718,
+  "gy": 3061.1368594401542
  },
  {
   "id": "TRG318.P",
@@ -86,9 +86,9 @@
   "area": "Via Las Palmas - Aeropuerto Jose Maria Cordova",
   "habitat": "",
   "ecosystem": "ECM",
-  "elev_dem": 2494.9,
-  "gx": 1187.8141951219288,
-  "gy": 2336.6442222449655
+  "elev_dem": 2495.0,
+  "gx": 1900.8740975609398,
+  "gy": 3739.1352487669524
  },
  {
   "id": "TUF131701.P",
@@ -99,9 +99,9 @@
   "area": "Santa Elena, Vereda Maza",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2444.7,
-  "gx": 1156.127292682902,
-  "gy": 1926.1379508735724
+  "elev_dem": 2444.5,
+  "gx": 1850.1651463414235,
+  "gy": 3082.2365842154645
  },
  {
   "id": "TRG145",
@@ -112,9 +112,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "",
-  "elev_dem": 2427.7,
-  "gx": 1152.1956829268158,
-  "gy": 1930.6586941578878
+  "elev_dem": 2426.7,
+  "gx": 1843.873341463393,
+  "gy": 3089.470749521456
  },
  {
   "id": "TRG151",
@@ -125,9 +125,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2520.3,
-  "gx": 1214.8206097561408,
-  "gy": 2039.0127763528294
+  "elev_dem": 2520.1,
+  "gx": 1944.092804878118,
+  "gy": 3262.8606752216742
  },
  {
   "id": "TRG157.P",
@@ -138,9 +138,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2417.4,
-  "gx": 1149.761829268282,
-  "gy": 1913.6116812706537
+  "elev_dem": 2416.8,
+  "gx": 1839.9784146341292,
+  "gy": 3062.1918483665336
  },
  {
   "id": "TRG140.P",
@@ -151,9 +151,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2430.7,
-  "gx": 1153.4594146341224,
-  "gy": 1927.5035929500104
+  "elev_dem": 2429.9,
+  "gx": 1845.895707317035,
+  "gy": 3084.421906386721
  },
  {
   "id": "TRG162.P",
@@ -164,9 +164,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2435.5,
-  "gx": 1154.3487073170177,
-  "gy": 1926.5617709094975
+  "elev_dem": 2434.8,
+  "gx": 1847.3188536584478,
+  "gy": 3082.9147877778105
  },
  {
   "id": "TRG166.P",
@@ -177,9 +177,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "Mixed pine, Quercus humboldtii and cypress forest.",
   "ecosystem": "ECM",
-  "elev_dem": 2431.0,
-  "gx": 1153.038170731718,
-  "gy": 1927.4094107621706
+  "elev_dem": 2430.6,
+  "gx": 1845.221585365871,
+  "gy": 3084.2711945517717
  },
  {
   "id": "TRG324.P",
@@ -190,9 +190,9 @@
   "area": "",
   "habitat": "",
   "ecosystem": "",
-  "elev_dem": 2821.2,
-  "gx": 409.3554634145591,
-  "gy": 247.8392865897531
+  "elev_dem": 2823.4,
+  "gx": 655.0967317071969,
+  "gy": 396.596368285222
  },
  {
   "id": "TRG326.P",
@@ -203,9 +203,9 @@
   "area": "",
   "habitat": "",
   "ecosystem": "",
-  "elev_dem": 2819.9,
-  "gx": 408.13853658533895,
-  "gy": 248.12203164521253
+  "elev_dem": 2821.2,
+  "gx": 653.1492682926398,
+  "gy": 397.04882142002884
  },
  {
   "id": "TUF131707.P",
@@ -216,9 +216,9 @@
   "area": "Santa Elena, Vereda Maza",
   "habitat": "Mixed forest pine, Quercus humboldtii, cypress.",
   "ecosystem": "ECM",
-  "elev_dem": 2444.7,
-  "gx": 1156.127292682902,
-  "gy": 1926.1379508735724
+  "elev_dem": 2444.5,
+  "gx": 1850.1651463414235,
+  "gy": 3082.2365842154645
  },
  {
   "id": "TRG316.P",
@@ -229,9 +229,9 @@
   "area": "Via Las Palmas - Aeropuerto Jose Maria Cordova",
   "habitat": "",
   "ecosystem": "",
-  "elev_dem": 2502.3,
-  "gx": 1187.954609756095,
-  "gy": 2332.736304153157
+  "elev_dem": 2501.7,
+  "gx": 1901.0988048780446,
+  "gy": 3732.8817360809967
  },
  {
   "id": "TRG188.H",
@@ -242,9 +242,9 @@
   "area": "Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia",
   "habitat": "",
   "ecosystem": "",
-  "elev_dem": 2430.7,
-  "gx": 1153.4594146341224,
-  "gy": 1927.5035929500104
+  "elev_dem": 2429.9,
+  "gx": 1845.895707317035,
+  "gy": 3084.421906386721
  },
  {
   "id": "TRG333.p",
@@ -255,8 +255,8 @@
   "area": "",
   "habitat": "Pines",
   "ecosystem": "",
-  "elev_dem": 2112.6,
-  "gx": 1602.0841707317359,
-  "gy": 2456.2329752936744
+  "elev_dem": 2113.0,
+  "gx": 2563.835585365899,
+  "gy": 3930.5030734548286
  }
 ]

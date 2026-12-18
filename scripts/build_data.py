@@ -61,8 +61,12 @@ PLACES = [
 ]
 print(f"bbox S={S:.5f} N={N:.5f} W={W:.5f} E={E:.5f}")
 
-Z_DEM, Z_IMG, Z_INSET, GRID_W = 13, 15, 16, 1920
-INSET = (6.215, 6.285, -75.615, -75.505)  # S, N, W, E — central Medellin core
+Z_DEM, Z_IMG, GRID_W = 13, 15, 3072
+# high-res insets: (S, N, W, E, zoom) — central Medellin + Santa Elena sampling area
+INSETS = [
+    ((6.215, 6.285, -75.615, -75.505), 16),   # Medellin core
+    ((6.2555, 6.2725, -75.5105, -75.4895), 18), # Santa Elena / Piedras Blancas (Parque Arvi)
+]
 
 def tile_range(z, s, n, w, e):
     n2 = 2 ** z
@@ -98,11 +102,12 @@ fetch_set(Z_DEM, TILES_DEM, "DEM",
           "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png")
 fetch_set(Z_IMG, TILES_IMG, "IMG",
           "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}")
-TILES_IN = os.path.join(ROOT, "tiles_inset")
-os.makedirs(TILES_IN, exist_ok=True)
-fetch_set(Z_INSET, TILES_IN, "INSET",
-          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-          bbox=INSET)
+for bi, (ibox, iz) in enumerate(INSETS):
+    tdir = os.path.join(ROOT, f"tiles_inset{bi}")
+    os.makedirs(tdir, exist_ok=True)
+    fetch_set(iz, tdir, f"INSET{bi}",
+              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+              bbox=ibox)
 
 def mosaic(z, folder, bbox=None):
     s_, n_, w_, e_ = bbox or (S, N, W, E)
@@ -147,15 +152,17 @@ h = dem_full[:, :, 0] * 256.0 + dem_full[:, :, 1] + dem_full[:, :, 2] / 256.0 - 
 dem = np.asarray(Image.fromarray(h.astype(np.float32)).resize((GRID_W, GRID_H), Image.BILINEAR),
                  dtype=np.float32)
 img = img_crop.resize((GRID_W, GRID_H), Image.BILINEAR)
-# paste the higher-resolution z17 Medellin inset onto the grid
-in_tiles, ix0b, iy0b = mosaic(Z_INSET, TILES_IN, bbox=INSET)
-in_crop = crop_to_bbox(in_tiles, Z_INSET, ix0b, iy0b, bbox=INSET)
-iS, iN, iW, iE = INSET
-gx0 = int((iW - W) / (E - W) * GRID_W); gx1 = int((iE - W) / (E - W) * GRID_W)
-gy0 = int((N - iN) / (N - S) * GRID_H); gy1 = int((N - iS) / (N - S) * GRID_H)
-inset = in_crop.resize((gx1 - gx0, gy1 - gy0), Image.BILINEAR)
-img.paste(inset, (gx0, gy0))
-print(f"inset z{Z_INSET} pasted at grid rect {gx1-gx0}x{gy1-gy0}")
+# paste each higher-resolution inset onto the grid
+for bi, (ibox, iz) in enumerate(INSETS):
+    tdir = os.path.join(ROOT, f"tiles_inset{bi}")
+    iS, iN, iW, iE = ibox
+    in_tiles, ix0b, iy0b = mosaic(iz, tdir, bbox=ibox)
+    in_crop = crop_to_bbox(in_tiles, iz, ix0b, iy0b, bbox=ibox)
+    gx0 = int((iW - W) / (E - W) * GRID_W); gx1 = int((iE - W) / (E - W) * GRID_W)
+    gy0 = int((N - iN) / (N - S) * GRID_H); gy1 = int((N - iS) / (N - S) * GRID_H)
+    inset = in_crop.resize((gx1 - gx0, gy1 - gy0), Image.BILINEAR)
+    img.paste(inset, (gx0, gy0))
+    print(f"inset{bi} z{iz} pasted at grid rect {gx1-gx0}x{gy1-gy0}")
 
 # hillshade (sun NW, alt 45 deg)
 px_m = width_m / GRID_W; py_m = height_m / GRID_H

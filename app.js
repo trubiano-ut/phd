@@ -105,7 +105,7 @@ function sampleHeight(wx, wz) {
 
 function buildTerrain() {
   const m = meta;
-  const step = 2;
+  const step = 3; // 3072-wide heightmap sampled every 3rd px keeps the mesh light
   const w = Math.floor((m.grid.w - 1) / step) + 1;
   const h = Math.floor((m.grid.h - 1) / step) + 1;
   const pos = new Float32Array(w * h * 3);
@@ -233,7 +233,7 @@ function addOsmOverlays() {
     l.renderOrder = 3;
     overlayGroup.add(l);
   }
-  overlayGroup.visible = true; // subtle land-use tint by default so rural areas read clearly
+  overlayGroup.visible = false; // pure satellite look by default (like Google Earth); enable via checkbox
   scene.add(overlayGroup);
 }
 

@@ -22510,7 +22510,7 @@
   }
   function buildTerrain() {
     const m = meta;
-    const step = 2;
+    const step = 3;
     const w = Math.floor((m.grid.w - 1) / step) + 1;
     const h = Math.floor((m.grid.h - 1) / step) + 1;
     const pos = new Float32Array(w * h * 3);
@@ -22641,7 +22641,7 @@
       l.renderOrder = 3;
       overlayGroup.add(l);
     }
-    overlayGroup.visible = true;
+    overlayGroup.visible = false;
     scene.add(overlayGroup);
   }
   function applyExaggeration() {
