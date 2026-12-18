@@ -22411,7 +22411,7 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.45;
+  renderer.toneMappingExposure = 1.5;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -22429,8 +22429,8 @@
   controls.maxDistance = 25e4;
   controls.target.set(0, 0, 0);
   scene.add(new HemisphereLight(15003898, 5925718, 1.15));
-  scene.add(new AmbientLight(16777215, 0.32));
-  var sun = new DirectionalLight(16774112, 2.8);
+  scene.add(new AmbientLight(16777215, 0.22));
+  var sun = new DirectionalLight(16774112, 3.1);
   sun.position.set(-6e4, 9e4, -4e4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -22568,7 +22568,7 @@
     if (!buildings || !buildings.length) return;
     const geo = new BoxGeometry(1, 1, 1);
     geo.translate(0, 0.5, 0);
-    const mat = new MeshStandardMaterial({ color: 16777215, roughness: 0.85 });
+    const mat = new MeshStandardMaterial({ color: 12104362, roughness: 0.9 });
     buildingMesh = new InstancedMesh(geo, mat, buildings.length);
     buildingMesh.castShadow = true;
     buildingMesh.receiveShadow = true;
@@ -22581,7 +22581,7 @@
       s.set(b[2], b[4] * ex, b[3]);
       m4.compose(v, q, s);
       buildingMesh.setMatrixAt(i, m4);
-      col.setHSL(0.08 + Math.random() * 0.05, 0.05 + Math.random() * 0.08, 0.55 + Math.random() * 0.3);
+      col.setHSL(0.07 + Math.random() * 0.05, 0.04 + Math.random() * 0.06, 0.34 + Math.random() * 0.16);
       buildingMesh.setColorAt(i, col);
     });
     scene.add(buildingMesh);
@@ -22590,9 +22590,9 @@
     if (!osm) return;
     overlayGroup = new Group();
     const polyMat = {
-      forest: new MeshBasicMaterial({ color: 1993518, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-      urban: new MeshBasicMaterial({ color: 10132130, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
-      farmland: new MeshBasicMaterial({ color: 13217898, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+      forest: new MeshBasicMaterial({ color: 1993518, transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      urban: new MeshBasicMaterial({ color: 10132130, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+      farmland: new MeshBasicMaterial({ color: 13217898, transparent: true, opacity: 0.18, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
     };
     const offsets = { forest: 30, urban: 18, farmland: 24 };
     for (const kind of ["forest", "urban", "farmland"]) {
@@ -22616,7 +22616,7 @@
       }
     }
     const lineMat = {
-      roads: new LineBasicMaterial({ color: 16777215, transparent: true, opacity: 0.85 }),
+      roads: new LineBasicMaterial({ color: 16777215, transparent: true, opacity: 0.55 }),
       water: new LineBasicMaterial({ color: 3108816, transparent: true, opacity: 0.9 })
     };
     for (const kind of ["roads", "water"]) {
@@ -22641,7 +22641,7 @@
       l.renderOrder = 3;
       overlayGroup.add(l);
     }
-    overlayGroup.visible = false;
+    overlayGroup.visible = true;
     scene.add(overlayGroup);
   }
   function applyExaggeration() {

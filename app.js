@@ -12,7 +12,7 @@ try {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.45;
+renderer.toneMappingExposure = 1.5;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -34,8 +34,8 @@ controls.maxDistance = 250000;
 controls.target.set(0, 0, 0);
 
 scene.add(new THREE.HemisphereLight(0xe4f0fa, 0x5a6b56, 1.15));
-scene.add(new THREE.AmbientLight(0xffffff, 0.32));
-const sun = new THREE.DirectionalLight(0xfff3e0, 2.8);
+scene.add(new THREE.AmbientLight(0xffffff, 0.22));
+const sun = new THREE.DirectionalLight(0xfff3e0, 3.1);
 sun.position.set(-60000, 90000, -40000); // NW sun, matches baked hillshade
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -165,7 +165,7 @@ function addBuildings() {
   if (!buildings || !buildings.length) return;
   const geo = new THREE.BoxGeometry(1, 1, 1);
   geo.translate(0, 0.5, 0);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xb8b2aa, roughness: 0.9 });
   buildingMesh = new THREE.InstancedMesh(geo, mat, buildings.length);
   buildingMesh.castShadow = true;
   buildingMesh.receiveShadow = true;
@@ -178,7 +178,7 @@ function addBuildings() {
     s.set(b[2], b[4] * ex, b[3]);
     m4.compose(v, q, s);
     buildingMesh.setMatrixAt(i, m4);
-    col.setHSL(0.08 + Math.random() * 0.05, 0.05 + Math.random() * 0.08, 0.55 + Math.random() * 0.3);
+    col.setHSL(0.07 + Math.random() * 0.05, 0.04 + Math.random() * 0.06, 0.34 + Math.random() * 0.16);
     buildingMesh.setColorAt(i, col);
   });
   scene.add(buildingMesh);
@@ -189,9 +189,9 @@ function addOsmOverlays() {
   if (!osm) return;
   overlayGroup = new THREE.Group();
   const polyMat = {
-    forest: new THREE.MeshBasicMaterial({ color: 0x1e6b2e, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-    urban: new THREE.MeshBasicMaterial({ color: 0x9a9aa2, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
-    farmland: new THREE.MeshBasicMaterial({ color: 0xc9b06a, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+    forest: new THREE.MeshBasicMaterial({ color: 0x1e6b2e, transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    urban: new THREE.MeshBasicMaterial({ color: 0x9a9aa2, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+    farmland: new THREE.MeshBasicMaterial({ color: 0xc9b06a, transparent: true, opacity: 0.18, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
   };
   const offsets = { forest: 30, urban: 18, farmland: 24 };
   for (const kind of ['forest', 'urban', 'farmland']) {
@@ -214,7 +214,7 @@ function addOsmOverlays() {
     }
   }
   const lineMat = {
-    roads: new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }),
+    roads: new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }),
     water: new THREE.LineBasicMaterial({ color: 0x2f6fd0, transparent: true, opacity: 0.9 }),
   };
   for (const kind of ['roads', 'water']) {
@@ -233,7 +233,7 @@ function addOsmOverlays() {
     l.renderOrder = 3;
     overlayGroup.add(l);
   }
-  overlayGroup.visible = false; // off by default for a Google-Earth-like raw imagery look
+  overlayGroup.visible = true; // subtle land-use tint by default so rural areas read clearly
   scene.add(overlayGroup);
 }
 

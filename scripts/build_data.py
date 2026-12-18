@@ -3,7 +3,7 @@ import json, math, os, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -167,6 +167,10 @@ hs = (np.sin(alt) * np.cos(slope)
       + np.cos(alt) * np.sin(slope) * np.cos(az - aspect))
 hs = np.clip(hs, 0, 1)
 
+# enhance rural detail: saturation, brightness, local clarity (unsharp mask)
+img = ImageEnhance.Color(img).enhance(1.22)
+img = ImageEnhance.Brightness(img).enhance(1.06)
+img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=55, threshold=2))
 # bake hillshade into the imagery (brighter base so the scene reads clearly)
 tex = np.asarray(img, dtype=np.float64) / 255.0
 shade = 0.78 + 0.22 * hs
