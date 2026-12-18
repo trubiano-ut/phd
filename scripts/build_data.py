@@ -10,7 +10,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TILES_DEM = os.path.join(ROOT, "tiles_dem")
 TILES_IMG = os.path.join(ROOT, "tiles_img")
 DATA = os.path.join(ROOT, "data")
-os.makedirs(DATA, exist_ok=True)
+for d in (TILES_DEM, TILES_IMG, DATA):
+    os.makedirs(d, exist_ok=True)
 
 # ---------------------------------------------------------------- sites
 RAW = """TRG138.P	6.26192	-75.50441	2433	Medellin	Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia	Mixed pine, Quercus humboldtii and cypress forest.	ECM
@@ -32,7 +33,11 @@ TRG326.P	6.61735	-75.6628	2801
 TUF131707.P	6.26114	-75.50299	2448	Medellin	Santa Elena, Vereda Maza	Mixed forest pine, Quercus humboldtii, cypress.	ECM
 TRG316.P	6.17479	-75.49619	2488	Envigado	Via Las Palmas - Aeropuerto Jose Maria Cordova		
 TRG188.H	6.26085	-75.50356	2448	Medellin	Santa Elena. Estacion Forestal Piedras Blancas - Universidad Nacional de Colombia		
-TRG333.p	6.14856	-75.40771	2107	Rionegro		Pines	"""
+TRG333.p	6.14856	-75.40771	2107	Rionegro		Pines	
+TRG097.P	5.75504	-73.43672	2565	Arcabuco (Boyaca)			
+TRG100.P	5.78727	-73.46866	2551	Arcabuco (Boyaca)		Oak forest	ECM
+TRG106.P	5.78077	-73.46351	2483	Arcabuco (Boyaca)		Oak forest	ECM
+TRG294.P	4.87277	-75.15073	2831	Tolima				"""
 
 sites, seen = [], set()
 for line in RAW.strip().splitlines():
@@ -52,20 +57,26 @@ for line in RAW.strip().splitlines():
 print(f"{len(sites)} unique Antioquia sites")
 
 # ---------------------------------------------------------------- bbox
-# covers all Antioquia sites plus the full Aburra Valley / Medellin urban area
-S, N, W, E = 6.08, 6.67, -75.75, -75.34
+# covers all sample sites (Antioquia, Boyaca, Tolima) with padding
+PAD = 0.06
+lats = [s["lat"] for s in sites]; lons = [s["lon"] for s in sites]
+S, N = min(lats) - PAD, max(lats) + PAD
+W, E = min(lons) - PAD, max(lons) + PAD
 PLACES = [
     {"name": "Medellin", "lat": 6.2443, "lon": -75.5648, "kind": "city"},
     {"name": "Santa Elena (forest)", "lat": 6.2617, "lon": -75.5040, "kind": "forest"},
     {"name": "Rionegro", "lat": 6.1486, "lon": -75.4077, "kind": "city"},
+    {"name": "Arcabuco (Boyaca)", "lat": 5.7700, "lon": -73.4500, "kind": "forest"},
 ]
 print(f"bbox S={S:.5f} N={N:.5f} W={W:.5f} E={E:.5f}")
 
-Z_DEM, Z_IMG, GRID_W = 13, 15, 3072
+Z_DEM, Z_IMG, GRID_W = 13, 13, 3072
 # high-res insets: (S, N, W, E, zoom) — central Medellin + Santa Elena sampling area
 INSETS = [
-    ((6.215, 6.285, -75.615, -75.505), 16),   # Medellin core
+    ((6.215, 6.285, -75.615, -75.505), 16),     # Medellin core
     ((6.2555, 6.2725, -75.5105, -75.4895), 18), # Santa Elena / Piedras Blancas (Parque Arvi)
+    ((5.740, 5.810, -73.490, -73.420), 16),     # Arcabuco, Boyaca (oak forest sites)
+    ((4.845, 4.900, -75.180, -75.120), 16),     # Tolima site
 ]
 
 def tile_range(z, s, n, w, e):
@@ -109,33 +120,37 @@ for bi, (ibox, iz) in enumerate(INSETS):
               "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
               bbox=ibox)
 
-def mosaic(z, folder, bbox=None):
+def mosaic(z, folder, bbox=None, downscale=1):
     s_, n_, w_, e_ = bbox or (S, N, W, E)
     x0, x1, y0, y1 = tile_range(z, s_, n_, w_, e_)
-    w = (x1 - x0 + 1) * 256; h = (y1 - y0 + 1) * 256
+    ts = 256 // downscale
+    w = (x1 - x0 + 1) * ts; h = (y1 - y0 + 1) * ts
     out = Image.new("RGB", (w, h))
     for x in range(x0, x1 + 1):
         for y in range(y0, y1 + 1):
             p = os.path.join(folder, f"{x}_{y}.png")
             if os.path.exists(p):
-                out.paste(Image.open(p).convert("RGB"),
-                          ((x - x0) * 256, (y - y0) * 256))
-    return out, x0, y0
+                t = Image.open(p).convert("RGB")
+                if downscale > 1:
+                    t = t.resize((ts, ts), Image.BILINEAR)
+                out.paste(t, ((x - x0) * ts, (y - y0) * ts))
+    return out, x0, y0, ts
 
-def crop_to_bbox(img, z, x0, y0, bbox=None):
+def crop_to_bbox(img, z, x0, y0, bbox=None, ts=256):
     s_, n_, w_, e_ = bbox or (S, N, W, E)
     n2 = 2 ** z
-    def px(lon): return (lon + 180.0) / 360.0 * n2 * 256 - x0 * 256
+    def px(lon): return (lon + 180.0) / 360.0 * n2 * ts - x0 * ts
     def py(lat):
         r = math.radians(lat)
-        return (1.0 - math.log(math.tan(r) + 1.0 / math.cos(r)) / math.pi) / 2.0 * n2 * 256 - y0 * 256
+        return (1.0 - math.log(math.tan(r) + 1.0 / math.cos(r)) / math.pi) / 2.0 * n2 * ts - y0 * ts
     l, t = px(w_), py(n_); r, b = px(e_), py(s_)
     return img.crop((int(l), int(t), int(math.ceil(r)), int(math.ceil(b))))
 
-dem_tiles, dx0, dy0 = mosaic(Z_DEM, TILES_DEM)
-img_tiles, ix0, iy0 = mosaic(Z_IMG, TILES_IMG)
-dem_crop = crop_to_bbox(dem_tiles, Z_DEM, dx0, dy0)
-img_crop = crop_to_bbox(img_tiles, Z_IMG, ix0, iy0)
+# downscale base tiles during mosaicking to keep memory low on the large bbox
+dem_tiles, dx0, dy0, ts_dem = mosaic(Z_DEM, TILES_DEM, downscale=4)
+img_tiles, ix0, iy0, ts_img = mosaic(Z_IMG, TILES_IMG, downscale=4)
+dem_crop = crop_to_bbox(dem_tiles, Z_DEM, dx0, dy0, ts=ts_dem)
+img_crop = crop_to_bbox(img_tiles, Z_IMG, ix0, iy0, ts=ts_img)
 
 # grid aspect from real-world metres at mean latitude
 mean_lat = math.radians((S + N) / 2)
@@ -147,8 +162,10 @@ GRID_H = int(round(GRID_W * height_m / width_m))
 print(f"grid {GRID_W}x{GRID_H}  ({width_m/1000:.1f} km x {height_m/1000:.1f} km)")
 
 # decode terrarium -> metres
-dem_full = np.asarray(dem_crop, dtype=np.float64)
-h = dem_full[:, :, 0] * 256.0 + dem_full[:, :, 1] + dem_full[:, :, 2] / 256.0 - 32768.0
+dem_full = np.asarray(dem_crop)
+f32 = np.float32
+h = (dem_full[:, :, 0].astype(f32) * f32(256.0) + dem_full[:, :, 1].astype(f32)
+     + dem_full[:, :, 2].astype(f32) * f32(1 / 256.0) - f32(32768.0))
 dem = np.asarray(Image.fromarray(h.astype(np.float32)).resize((GRID_W, GRID_H), Image.BILINEAR),
                  dtype=np.float32)
 img = img_crop.resize((GRID_W, GRID_H), Image.BILINEAR)
@@ -156,8 +173,8 @@ img = img_crop.resize((GRID_W, GRID_H), Image.BILINEAR)
 for bi, (ibox, iz) in enumerate(INSETS):
     tdir = os.path.join(ROOT, f"tiles_inset{bi}")
     iS, iN, iW, iE = ibox
-    in_tiles, ix0b, iy0b = mosaic(iz, tdir, bbox=ibox)
-    in_crop = crop_to_bbox(in_tiles, iz, ix0b, iy0b, bbox=ibox)
+    in_tiles, ix0b, iy0b, ts_in = mosaic(iz, tdir, bbox=ibox)
+    in_crop = crop_to_bbox(in_tiles, iz, ix0b, iy0b, bbox=ibox, ts=ts_in)
     gx0 = int((iW - W) / (E - W) * GRID_W); gx1 = int((iE - W) / (E - W) * GRID_W)
     gy0 = int((N - iN) / (N - S) * GRID_H); gy1 = int((N - iS) / (N - S) * GRID_H)
     inset = in_crop.resize((gx1 - gx0, gy1 - gy0), Image.BILINEAR)
@@ -271,7 +288,7 @@ for obj in osmium.FileProcessor(PBF).with_locations():
         cz = (N_ - clat) / (N_ - S_) * height_m - height_m / 2
         buildings.append([round(cx, 1), round(cz, 1), round(w_m, 1), round(d_m, 1), round(hgt, 1)])
     elif "highway" in tags:
-        if tags["highway"] in ("motorway", "trunk", "primary", "secondary", "tertiary"):
+        if tags["highway"] in ("motorway", "trunk", "primary", "secondary"):
             cats["roads"].append(geom)
     elif "waterway" in tags:
         cats["water"].append(geom)
@@ -292,7 +309,7 @@ def decimate(poly, maxpts):
         out.append(poly[-1])
     return out
 
-for k, mx in {"forest": 30, "urban": 30, "farmland": 30, "roads": 14, "water": 14}.items():
+for k, mx in {"forest": 30, "urban": 30, "farmland": 30, "roads": 10, "water": 10}.items():
     cats[k] = [decimate(p, mx) for p in cats[k]]
 with open(os.path.join(DATA, "osm.json"), "w") as f:
     json.dump(cats, f, separators=(",", ":"))

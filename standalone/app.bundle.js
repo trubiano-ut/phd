@@ -22418,15 +22418,15 @@
   app.appendChild(renderer.domElement);
   var scene = new Scene();
   scene.background = new Color(12177375);
-  scene.fog = new Fog(12177375, 8e4, 26e4);
+  scene.fog = new Fog(12177375, 15e4, 7e5);
   var camera = new PerspectiveCamera(50, innerWidth / innerHeight, 10, 5e5);
-  camera.position.set(32e3, 45e3, 7e4);
+  camera.position.set(9e4, 13e4, 15e4);
   var controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.maxPolarAngle = Math.PI * 0.495;
   controls.minDistance = 500;
-  controls.maxDistance = 25e4;
+  controls.maxDistance = 6e5;
   controls.target.set(0, 0, 0);
   scene.add(new HemisphereLight(15003898, 5925718, 1.15));
   scene.add(new AmbientLight(16777215, 0.22));
@@ -22778,12 +22778,12 @@
     if (overlayGroup) overlayGroup.visible = e.target.checked;
   };
   document.getElementById("top").onclick = () => {
-    camera.position.set(0, 15e4, 1e3);
+    camera.position.set(0, 42e4, 1e3);
     controls.target.set(0, 0, 0);
     controls.update();
   };
   document.getElementById("iso").onclick = () => {
-    camera.position.set(32e3, 45e3, 7e4);
+    camera.position.set(9e4, 13e4, 15e4);
     controls.target.set(0, 0, 0);
     controls.update();
   };
@@ -22801,7 +22801,7 @@
     const dist = camera.position.distanceTo(controls.target);
     const visH = 2 * dist * Math.tan(MathUtils.degToRad(camera.fov / 2));
     const visW = visH * camera.aspect;
-    const steps = [500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4];
+    const steps = [500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5];
     const target = visW / 5;
     const len = steps.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a);
     const px2 = Math.max(30, len / visW * renderer.domElement.clientWidth);
@@ -22838,7 +22838,7 @@
     sites = s;
     osm = o;
     buildings = b;
-    document.getElementById("extent").textContent = `Box: ${(m.width_m / 1e3).toFixed(1)} \xD7 ${(m.height_m / 1e3).toFixed(1)} km \xB7 elevation ${Math.round(m.hmin)}\u2013${Math.round(m.hmax)} m \xB7 Medell\xEDn in the valley (SW), Santa Elena forest (E)`;
+    document.getElementById("extent").textContent = `Box: ${(m.width_m / 1e3).toFixed(1)} \xD7 ${(m.height_m / 1e3).toFixed(1)} km \xB7 elevation ${Math.round(m.hmin)}\u2013${Math.round(m.hmax)} m \xB7 regions: Antioquia (W), Boyac\xE1 (E), Tolima (S)`;
     heights = decodeHeightmap(hmImg, m);
     const tex = new Texture(texImg);
     tex.colorSpace = SRGBColorSpace;

@@ -20,17 +20,17 @@ app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb9cfdf);
-scene.fog = new THREE.Fog(0xb9cfdf, 80000, 260000);
+scene.fog = new THREE.Fog(0xb9cfdf, 150000, 700000);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 10, 500000);
-camera.position.set(32000, 45000, 70000);
+camera.position.set(90000, 130000, 150000);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 500;
-controls.maxDistance = 250000;
+controls.maxDistance = 600000;
 controls.target.set(0, 0, 0);
 
 scene.add(new THREE.HemisphereLight(0xe4f0fa, 0x5a6b56, 1.15));
@@ -379,11 +379,11 @@ document.getElementById('overlays').onchange = (e) => {
   if (overlayGroup) overlayGroup.visible = e.target.checked;
 };
 document.getElementById('top').onclick = () => {
-  camera.position.set(0, 150000, 1000);
+  camera.position.set(0, 420000, 1000);
   controls.target.set(0, 0, 0); controls.update();
 };
 document.getElementById('iso').onclick = () => {
-  camera.position.set(32000, 45000, 70000);
+  camera.position.set(90000, 130000, 150000);
   controls.target.set(0, 0, 0); controls.update();
 };
 document.getElementById('sites').onclick = () => {
@@ -401,7 +401,7 @@ function updateScaleBar() {
   const dist = camera.position.distanceTo(controls.target);
   const visH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const visW = visH * camera.aspect;
-  const steps = [500, 1000, 2000, 5000, 10000, 20000, 50000];
+  const steps = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
   const target = visW / 5;
   const len = steps.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a);
   const px = Math.max(30, len / visW * renderer.domElement.clientWidth);
@@ -434,7 +434,7 @@ async function main() {
   meta = m; sites = s; osm = o; buildings = b;
   document.getElementById('extent').textContent =
     `Box: ${(m.width_m / 1000).toFixed(1)} × ${(m.height_m / 1000).toFixed(1)} km · ` +
-    `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · Medellín in the valley (SW), Santa Elena forest (E)`;
+    `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · regions: Antioquia (W), Boyacá (E), Tolima (S)`;
   heights = decodeHeightmap(hmImg, m);
   const tex = new THREE.Texture(texImg);
   tex.colorSpace = THREE.SRGBColorSpace;
