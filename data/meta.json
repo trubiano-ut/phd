@@ -1,0 +1,19 @@
+{
+ "bbox": {
+  "S": 6.10356,
+  "N": 6.6624099999999995,
+  "W": -75.7078,
+  "E": -75.36270999999999
+ },
+ "grid": {
+  "w": 1920,
+  "h": 3129
+ },
+ "hmin": 828.9299926757812,
+ "hmax": 3272.7646484375,
+ "width_m": 38177.28077450681,
+ "height_m": 62211.18199999996,
+ "dem_source": "Mapbox terrain-rgb (SRTM/NASADEM) z13, ~19 m",
+ "imagery": "Esri World Imagery z14",
+ "exaggeration_default": 1.5
+}
