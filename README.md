@@ -6,10 +6,23 @@ Vereda Maza, Vía Las Palmas, and the northern Antioquia cluster).
 
 ## View the model
 
-Open `index.html` in a browser (no server or internet needed; Three.js is
-vendored in `vendor/`). Drag to orbit, wheel to zoom, click a red pin for
-site details. Sliders/buttons control vertical exaggeration, labels, and
-camera presets.
+Just open `index.html` in a browser — double-click works, no server or
+internet needed. The page is fully standalone: `standalone/data.js` inlines
+the terrain data and `standalone/app.bundle.js` is a bundled classic script
+(ES modules and fetch are blocked on `file://`, which is why the page is
+pre-bundled). Drag to orbit, wheel to zoom, click a red pin for site details.
+Sliders/buttons control vertical exaggeration, labels, and camera presets.
+
+If you prefer serving over HTTP, `python3 -m http.server` also works — the
+app then loads `data/` and the unbundled `app.js` + `vendor/` instead.
+
+To rebuild the standalone bundle after editing `app.js`:
+
+```
+npm i esbuild
+npx esbuild app.js --bundle --format=iife --alias:three=./vendor/three.module.js --outfile=standalone/app.bundle.js
+python3 scripts/make_standalone_data.py   # regenerates standalone/data.js
+```
 
 ## Data (real, not synthetic)
 

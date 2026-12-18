@@ -47,9 +47,15 @@
 </div>
 <div id="info" class="panel"><span class="close" id="infoClose">&times;</span><div id="infoBody"></div></div>
 <div id="hint" class="panel">drag: orbit &middot; wheel: zoom &middot; right-drag: pan &middot; click a pin for details</div>
-<script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js" } }
+<script>
+  window.addEventListener('error', (e) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99;background:#5a1d1d;color:#ffd9d9;padding:8px 14px;font:12px monospace';
+    d.textContent = 'Error: ' + (e.message || e.type);
+    document.body.appendChild(d);
+  });
 </script>
-<script type="module" src="./app.js"></script>
+<script src="./standalone/data.js"></script>
+<script src="./standalone/app.bundle.js"></script>
 </body>
 </html>

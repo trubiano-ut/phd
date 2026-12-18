@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 
 const app = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (e) {
+  app.innerHTML = '<p style="color:#e8eef4;padding:40px;font-family:sans-serif">WebGL is not available in this browser, so the 3D terrain cannot be rendered.</p>';
+  throw e;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -213,12 +219,19 @@ addEventListener('resize', () => {
 });
 
 async function main() {
-  const [m, s, hmImg, texImg] = await Promise.all([
-    fetch('data/meta.json').then(r => r.json()),
-    fetch('data/sites.json').then(r => r.json()),
-    loadImage('data/heightmap.png'),
-    loadImage('data/texture.jpg'),
-  ]);
+  let m, s, hmImg, texImg;
+  if (window.TERRAIN) { // standalone build: data inlined as data-URIs (works from file://)
+    m = window.TERRAIN.meta; s = window.TERRAIN.sites;
+    [hmImg, texImg] = await Promise.all([
+      loadImage(window.TERRAIN.heightmap), loadImage(window.TERRAIN.texture)]);
+  } else { // served over http: fetch the data files
+    [m, s, hmImg, texImg] = await Promise.all([
+      fetch('data/meta.json').then(r => r.json()),
+      fetch('data/sites.json').then(r => r.json()),
+      loadImage('data/heightmap.png'),
+      loadImage('data/texture.jpg'),
+    ]);
+  }
   meta = m; sites = s;
   heights = decodeHeightmap(hmImg, m);
   const tex = new THREE.Texture(texImg);
