@@ -22411,7 +22411,7 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.5;
+  renderer.toneMappingExposure = 1.55;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -22840,7 +22840,20 @@
     buildings = b;
     document.getElementById("extent").textContent = `Box: ${(m.width_m / 1e3).toFixed(1)} \xD7 ${(m.height_m / 1e3).toFixed(1)} km \xB7 elevation ${Math.round(m.hmin)}\u2013${Math.round(m.hmax)} m \xB7 regions: Antioquia (W), Boyac\xE1 (E), Tolima (S)`;
     heights = decodeHeightmap(hmImg, m);
-    const tex = new Texture(texImg);
+    const tc = document.createElement("canvas");
+    tc.width = texImg.width;
+    tc.height = texImg.height;
+    const tctx = tc.getContext("2d", { willReadFrequently: true });
+    tctx.drawImage(texImg, 0, 0);
+    const td = tctx.getImageData(0, 0, tc.width, tc.height);
+    const tp = td.data;
+    for (let i = 0; i < tp.length; i += 4) {
+      tp[i] += (255 - tp[i]) * 0.16;
+      tp[i + 1] += (255 - tp[i + 1]) * 0.16;
+      tp[i + 2] += (255 - tp[i + 2]) * 0.16;
+    }
+    tctx.putImageData(td, 0, 0);
+    const tex = new Texture(tc);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const mat = new MeshStandardMaterial({ map: tex, roughness: 0.96, metalness: 0, side: DoubleSide });

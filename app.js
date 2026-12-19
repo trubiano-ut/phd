@@ -12,7 +12,7 @@ try {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.5;
+renderer.toneMappingExposure = 1.55;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -436,7 +436,20 @@ async function main() {
     `Box: ${(m.width_m / 1000).toFixed(1)} × ${(m.height_m / 1000).toFixed(1)} km · ` +
     `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · regions: Antioquia (W), Boyacá (E), Tolima (S)`;
   heights = decodeHeightmap(hmImg, m);
-  const tex = new THREE.Texture(texImg);
+  // lighten the terrain imagery toward white so dark forest reads lighter
+  const tc = document.createElement('canvas');
+  tc.width = texImg.width; tc.height = texImg.height;
+  const tctx = tc.getContext('2d', { willReadFrequently: true });
+  tctx.drawImage(texImg, 0, 0);
+  const td = tctx.getImageData(0, 0, tc.width, tc.height);
+  const tp = td.data;
+  for (let i = 0; i < tp.length; i += 4) {
+    tp[i]     += (255 - tp[i]) * 0.16;
+    tp[i + 1] += (255 - tp[i + 1]) * 0.16;
+    tp[i + 2] += (255 - tp[i + 2]) * 0.16;
+  }
+  tctx.putImageData(td, 0, 0);
+  const tex = new THREE.Texture(tc);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide });
