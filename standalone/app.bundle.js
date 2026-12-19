@@ -22411,7 +22411,7 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.55;
+  renderer.toneMappingExposure = 1.6;
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -22847,10 +22847,18 @@
     tctx.drawImage(texImg, 0, 0);
     const td = tctx.getImageData(0, 0, tc.width, tc.height);
     const tp = td.data;
+    const gamma = 0.62, sat = 1.35;
     for (let i = 0; i < tp.length; i += 4) {
-      tp[i] += (255 - tp[i]) * 0.16;
-      tp[i + 1] += (255 - tp[i + 1]) * 0.16;
-      tp[i + 2] += (255 - tp[i + 2]) * 0.16;
+      let r = Math.pow(tp[i] / 255, gamma) * 255;
+      let g = Math.pow(tp[i + 1] / 255, gamma) * 255;
+      let b2 = Math.pow(tp[i + 2] / 255, gamma) * 255;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b2;
+      r = lum + (r - lum) * sat;
+      g = lum + (g - lum) * sat;
+      b2 = lum + (b2 - lum) * sat;
+      tp[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+      tp[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+      tp[i + 2] = b2 < 0 ? 0 : b2 > 255 ? 255 : b2;
     }
     tctx.putImageData(td, 0, 0);
     const tex = new Texture(tc);

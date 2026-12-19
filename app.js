@@ -12,7 +12,7 @@ try {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.55;
+renderer.toneMappingExposure = 1.6;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -436,17 +436,24 @@ async function main() {
     `Box: ${(m.width_m / 1000).toFixed(1)} × ${(m.height_m / 1000).toFixed(1)} km · ` +
     `elevation ${Math.round(m.hmin)}–${Math.round(m.hmax)} m · regions: Antioquia (W), Boyacá (E), Tolima (S)`;
   heights = decodeHeightmap(hmImg, m);
-  // lighten the terrain imagery toward white so dark forest reads lighter
+  // Google-Earth-style color grade: gamma lift brightens shadows, saturation
+  // boost gives the vivid greens/earth tones of satellite view
   const tc = document.createElement('canvas');
   tc.width = texImg.width; tc.height = texImg.height;
   const tctx = tc.getContext('2d', { willReadFrequently: true });
   tctx.drawImage(texImg, 0, 0);
   const td = tctx.getImageData(0, 0, tc.width, tc.height);
   const tp = td.data;
+  const gamma = 0.62, sat = 1.35;
   for (let i = 0; i < tp.length; i += 4) {
-    tp[i]     += (255 - tp[i]) * 0.16;
-    tp[i + 1] += (255 - tp[i + 1]) * 0.16;
-    tp[i + 2] += (255 - tp[i + 2]) * 0.16;
+    let r = Math.pow(tp[i] / 255, gamma) * 255;
+    let g = Math.pow(tp[i + 1] / 255, gamma) * 255;
+    let b = Math.pow(tp[i + 2] / 255, gamma) * 255;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    r = lum + (r - lum) * sat; g = lum + (g - lum) * sat; b = lum + (b - lum) * sat;
+    tp[i] = r < 0 ? 0 : r > 255 ? 255 : r;
+    tp[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+    tp[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
   }
   tctx.putImageData(td, 0, 0);
   const tex = new THREE.Texture(tc);
