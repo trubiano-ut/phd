@@ -197,7 +197,7 @@ img = ImageEnhance.Brightness(img).enhance(1.06)
 img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=55, threshold=2))
 # bake hillshade into the imagery (brighter base so the scene reads clearly)
 tex = np.asarray(img, dtype=np.float64) / 255.0
-shade = 0.78 + 0.22 * hs
+shade = 0.93 + 0.07 * hs  # near-flat: only a whisper of relief shading
 tex = np.clip(tex * shade[:, :, None] + 0.04, 0, 1)
 tex = np.clip((tex - 0.5) * 1.05 + 0.5, 0, 1)  # gentle contrast
 Image.fromarray((tex * 255).astype(np.uint8)).save(
