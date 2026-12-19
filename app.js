@@ -464,6 +464,13 @@ async function main() {
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   scene.add(mesh);
+  // paint layer: same geometry drawn on top with a flat light material so the
+  // terrain is visibly lighter/tinted no matter the underlying texture
+  const paint = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({
+    color: 0xe9e6da, transparent: true, opacity: 0.30, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  paint.renderOrder = 1;
+  scene.add(paint);
   base = new THREE.Mesh(
     new THREE.PlaneGeometry(m.width_m * 1.15, m.height_m * 1.15).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x39493c, roughness: 1 }));
