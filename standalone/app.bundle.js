@@ -22453,6 +22453,7 @@
   var frame;
   var buildingMesh;
   var overlayGroup;
+  var wcMesh;
   var markers = [];
   var placeLabels = [];
   var buildingBase = [];
@@ -22777,6 +22778,9 @@
   document.getElementById("overlays").onchange = (e) => {
     if (overlayGroup) overlayGroup.visible = e.target.checked;
   };
+  document.getElementById("worldcover").onchange = (e) => {
+    if (wcMesh) wcMesh.visible = e.target.checked;
+  };
   document.getElementById("top").onclick = () => {
     camera.position.set(0, 42e4, 1e3);
     controls.target.set(0, 0, 0);
@@ -22814,24 +22818,26 @@
     renderer.setSize(innerWidth, innerHeight);
   });
   async function main() {
-    let m, s, o, b, hmImg, texImg;
+    let m, s, o, b, hmImg, texImg, wcImg;
     if (window.TERRAIN) {
       m = window.TERRAIN.meta;
       s = window.TERRAIN.sites;
       o = window.TERRAIN.osm;
       b = window.TERRAIN.buildings;
-      [hmImg, texImg] = await Promise.all([
+      [hmImg, texImg, wcImg] = await Promise.all([
         loadImage(window.TERRAIN.heightmap),
-        loadImage(window.TERRAIN.texture)
+        loadImage(window.TERRAIN.texture),
+        loadImage(window.TERRAIN.worldcover)
       ]);
     } else {
-      [m, s, o, b, hmImg, texImg] = await Promise.all([
+      [m, s, o, b, hmImg, texImg, wcImg] = await Promise.all([
         fetch("data/meta.json").then((r) => r.json()),
         fetch("data/sites.json").then((r) => r.json()),
         fetch("data/osm.json").then((r) => r.json()),
         fetch("data/buildings.json").then((r) => r.json()),
         loadImage("data/heightmap.png"),
-        loadImage("data/texture.jpg")
+        loadImage("data/texture.jpg"),
+        loadImage("data/worldcover.png")
       ]);
     }
     meta = m;
@@ -22886,6 +22892,22 @@
     frame = new LineLoop(frameGeo, new LineBasicMaterial({ color: 16777215, transparent: true, opacity: 0.7 }));
     frame.position.y = baseY() + 60;
     scene.add(frame);
+    if (wcImg) {
+      const wcTex = new Texture(wcImg);
+      wcTex.colorSpace = SRGBColorSpace;
+      wcTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      wcMesh = new Mesh(mesh.geometry, new MeshBasicMaterial({
+        map: wcTex,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -6
+      }));
+      wcMesh.renderOrder = 2;
+      scene.add(wcMesh);
+    }
     addOsmOverlays();
     addBuildings();
     addMarkers();

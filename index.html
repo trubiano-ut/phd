@@ -48,6 +48,8 @@
   <input id="buildings" type="checkbox" checked>
   <label>OSM overlays (roads/rivers/land-use)</label>
   <input id="overlays" type="checkbox">
+  <label>Land cover (ESA WorldCover)</label>
+  <input id="worldcover" type="checkbox" checked>
   <div class="row">
     <button id="top">Top view</button>
     <button id="iso">Iso view</button>
@@ -64,7 +66,7 @@
     document.body.appendChild(d);
   });
 </script>
-<script src="./standalone/data.js"></script>
-<script src="./standalone/app.bundle.js"></script>
+<script src="./standalone/data.js?v=4"></script>
+<script src="./standalone/app.bundle.js?v=4"></script>
 </body>
 </html>

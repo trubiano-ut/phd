@@ -322,6 +322,50 @@ with open(os.path.join(DATA, "buildings.json"), "w") as f:
 print("buildings:", len(buildings),
       os.path.getsize(os.path.join(DATA, "buildings.json")) // 1024, "KB")
 
+# ------------------------------------------------- ESA WorldCover 10m land cover
+# Public S3 tiles (3x3 deg) -> class map for the bbox, colorized to PNG.
+# Requires: pip install rasterio
+import rasterio
+from rasterio.transform import rowcol
+tiles = []
+lat0 = int(math.floor(S / 3) * 3); lat1 = int(math.floor((N - 1e-6) / 3) * 3)
+lon0 = int(math.floor(W / 3) * 3); lon1 = int(math.floor((E - 1e-6) / 3) * 3)
+for la in range(lat0, lat1 + 3, 3):
+    for lo in range(lon0, lon1 - 3, 3):
+        nm = f"N{la:02d}W{-lo:03d}" if lo < 0 else f"N{la:02d}E{lo:03d}"
+        tiles.append(nm)
+WC = os.path.join(tempfile.gettempdir(), "wc")
+os.makedirs(WC, exist_ok=True)
+cls = np.zeros((GRID_H, GRID_W), dtype=np.uint8)
+cov = np.zeros((GRID_H, GRID_W), bool)
+lons = W + (np.arange(GRID_W) + 0.5) / GRID_W * (E - W)
+lats = N - (np.arange(GRID_H) + 0.5) / GRID_H * (N - S)
+LON, LAT = np.meshgrid(lons, lats)
+for nm in tiles:
+    fp = os.path.join(WC, nm + ".tif")
+    if not os.path.exists(fp):
+        subprocess.run(["curl", "-s", "-L", "-m", "150", "-o", fp,
+                        f"https://esa-worldcover.s3.amazonaws.com/v200/2021/map/"
+                        f"ESA_WorldCover_10m_2021_v200_{nm}_Map.tif"], check=True)
+    with rasterio.open(fp) as src:
+        rows, cols = rowcol(src.transform, LON.ravel(), LAT.ravel())
+        rows = np.asarray(rows); cols = np.asarray(cols)
+        valid = (rows >= 0) & (rows < src.height) & (cols >= 0) & (cols < src.width) & (~cov.ravel())
+        if not valid.any():
+            continue
+        data = src.read(1)
+        vals = np.zeros(rows.size, dtype=np.uint8)
+        vals[valid] = data[rows[valid], cols[valid]]
+        cls.ravel()[valid] = vals[valid]; cov.ravel()[valid] = True
+PAL = {10: (0, 100, 0), 20: (255, 187, 34), 30: (255, 255, 100), 40: (255, 170, 0),
+       50: (170, 170, 170), 60: (255, 245, 208), 70: (255, 255, 255), 80: (0, 80, 220),
+       90: (0, 70, 200), 95: (0, 120, 160)}
+rgb = np.full((GRID_H, GRID_W, 3), 200, dtype=np.uint8)
+for k, c in PAL.items():
+    rgb[cls == k] = c
+Image.fromarray(rgb).save(os.path.join(DATA, "worldcover.png"), optimize=True)
+print("worldcover: coverage", round(float(cov.mean()), 4))
+
 meta = {"bbox": {"S": S, "N": N, "W": W, "E": E}, "grid": {"w": GRID_W, "h": GRID_H},
         "hmin": hmin, "hmax": hmax, "width_m": width_m, "height_m": height_m,
         "places": PLACES,

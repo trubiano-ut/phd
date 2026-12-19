@@ -45,7 +45,7 @@ sc.near = 1000; sc.far = 300000;
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 
-let meta, sites, osm, buildings, heights, mesh, base, frame, buildingMesh, overlayGroup;
+let meta, sites, osm, buildings, heights, mesh, base, frame, buildingMesh, overlayGroup, wcMesh;
 let markers = [], placeLabels = [];
 const buildingBase = [];
 let ex = 1.5;
@@ -378,6 +378,9 @@ document.getElementById('buildings').onchange = (e) => {
 document.getElementById('overlays').onchange = (e) => {
   if (overlayGroup) overlayGroup.visible = e.target.checked;
 };
+document.getElementById('worldcover').onchange = (e) => {
+  if (wcMesh) wcMesh.visible = e.target.checked;
+};
 document.getElementById('top').onclick = () => {
   camera.position.set(0, 420000, 1000);
   controls.target.set(0, 0, 0); controls.update();
@@ -416,19 +419,21 @@ addEventListener('resize', () => {
 });
 
 async function main() {
-  let m, s, o, b, hmImg, texImg;
+  let m, s, o, b, hmImg, texImg, wcImg;
   if (window.TERRAIN) { // standalone build: data inlined as data-URIs (works from file://)
     m = window.TERRAIN.meta; s = window.TERRAIN.sites; o = window.TERRAIN.osm; b = window.TERRAIN.buildings;
-    [hmImg, texImg] = await Promise.all([
-      loadImage(window.TERRAIN.heightmap), loadImage(window.TERRAIN.texture)]);
+    [hmImg, texImg, wcImg] = await Promise.all([
+      loadImage(window.TERRAIN.heightmap), loadImage(window.TERRAIN.texture),
+      loadImage(window.TERRAIN.worldcover)]);
   } else { // served over http: fetch the data files
-    [m, s, o, b, hmImg, texImg] = await Promise.all([
+    [m, s, o, b, hmImg, texImg, wcImg] = await Promise.all([
       fetch('data/meta.json').then(r => r.json()),
       fetch('data/sites.json').then(r => r.json()),
       fetch('data/osm.json').then(r => r.json()),
       fetch('data/buildings.json').then(r => r.json()),
       loadImage('data/heightmap.png'),
       loadImage('data/texture.jpg'),
+      loadImage('data/worldcover.png'),
     ]);
   }
   meta = m; sites = s; osm = o; buildings = b;
@@ -478,6 +483,18 @@ async function main() {
   frame = new THREE.LineLoop(frameGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
   frame.position.y = baseY() + 60;
   scene.add(frame);
+  // ESA WorldCover 10m land-cover layer, draped on the terrain (shares geometry,
+  // so it follows the exaggeration slider automatically)
+  if (wcImg) {
+    const wcTex = new THREE.Texture(wcImg);
+    wcTex.colorSpace = THREE.SRGBColorSpace;
+    wcTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    wcMesh = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({
+      map: wcTex, transparent: true, opacity: 0.55, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+    wcMesh.renderOrder = 2;
+    scene.add(wcMesh);
+  }
   addOsmOverlays();
   addBuildings();
   addMarkers();
