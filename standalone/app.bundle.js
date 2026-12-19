@@ -22869,17 +22869,6 @@
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     scene.add(mesh);
-    const paint = new Mesh(mesh.geometry, new MeshBasicMaterial({
-      color: 15328986,
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4
-    }));
-    paint.renderOrder = 1;
-    scene.add(paint);
     base = new Mesh(
       new PlaneGeometry(m.width_m * 1.15, m.height_m * 1.15).rotateX(-Math.PI / 2),
       new MeshStandardMaterial({ color: 3754300, roughness: 1 })
